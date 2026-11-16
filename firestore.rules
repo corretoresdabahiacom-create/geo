@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function memId(orgId) { return /databases/$(db)/documents/memberships/$(orgId + '_' + request.auth.uid); }
+    function isMember(orgId) { return signedIn() && exists(memId(orgId)); }
+    function isOwner(orgId) { return isMember(orgId) && get(memId(orgId)).data.role == 'owner'; }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+    match /organizations/{orgId} {
+      allow read: if isMember(orgId);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'createdAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120;
+      allow update: if isOwner(orgId)
+        && request.resource.data.ownerId == resource.data.ownerId;
+    }
+    function isAdmin(orgId) { return isMember(orgId) && get(memId(orgId)).data.role in ['owner', 'admin']; }
+    function verified() { return request.auth.token.email_verified == true; }
+    function inviteFor(orgId) { return get(/databases/$(db)/documents/invites/$(orgId + '_' + request.auth.token.email)).data; }
+
+    match /invites/{id} {
+      allow read: if signedIn() && (isAdmin(resource.data.orgId)
+        || (verified() && request.auth.token.email == resource.data.email));
+      allow create: if signedIn() && isAdmin(request.resource.data.orgId)
+        && request.resource.data.keys().hasOnly(['orgId', 'email', 'role', 'invitedBy', 'createdAt', 'expiresAt'])
+        && id == request.resource.data.orgId + '_' + request.resource.data.email
+        && request.resource.data.email == request.resource.data.email.lower()
+        && request.resource.data.invitedBy == request.auth.uid
+        && (request.resource.data.role in ['viewer', 'editor']
+            || (request.resource.data.role == 'admin' && isOwner(request.resource.data.orgId)))
+        && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time;
+      // Revogar (admin) ou consumir ao aceitar (convidado verificado).
+      allow delete: if signedIn() && (isAdmin(resource.data.orgId)
+        || (verified() && request.auth.token.email == resource.data.email));
+    }
+    match /memberships/{id} {
+      allow read: if signedIn() && isMember(resource.data.orgId);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'orgId', 'role', 'email', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && id == request.resource.data.orgId + '_' + request.auth.uid
+        && (
+          // Criador da organização (verificado no mesmo batch)
+          (request.resource.data.role == 'owner'
+            && getAfter(/databases/$(db)/documents/organizations/$(request.resource.data.orgId)).data.ownerId == request.auth.uid)
+          // Aceite de convite válido
+          || (verified() && inviteFor(request.resource.data.orgId).role == request.resource.data.role
+              && inviteFor(request.resource.data.orgId).expiresAt > request.time)
+        );
+      allow update: if isOwner(resource.data.orgId) && resource.data.role != 'owner'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role in ['admin', 'editor', 'viewer'];
+      allow delete: if signedIn() && resource.data.role != 'owner' && (
+        resource.data.uid == request.auth.uid
+        || isOwner(resource.data.orgId)
+        || (isAdmin(resource.data.orgId) && resource.data.role in ['editor', 'viewer']));
+    }
+    match /source_catalog/{id} { allow read: if true; allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
