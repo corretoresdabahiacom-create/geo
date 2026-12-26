@@ -12,7 +12,7 @@ APROVADO só quando houve teste executado.
 | Recuperação de conta | PARCIAL | Mensagem única; tokens de uso único são do Firebase | Testar no projeto real |
 | Sessões | APROVADO no emulador | 30 dias no servidor; trocar a senha derruba a antiga; painel com 1 hora e revogação | Lista de aparelhos da conta exige servidor com Admin SDK |
 | MFA do painel | APROVADO | TOTP do RFC 6238, código de uso único, 30 envios simultâneos abrem 1 sessão | Rodar `npm run painel` |
-| MFA das contas | PARCIAL | Tela de QR Code e código antes do aplicativo, testada com servidor simulado que confere os códigos | Ligar o Identity Platform e o TOTP no projeto. Até lá o site deixa entrar só com senha |
+| MFA das contas | PARCIAL | Tela de QR Code e código antes do aplicativo, testada com servidor simulado que confere os códigos | TOTP ligado no projeto em 26/12/2026, sem faturamento. Falta o primeiro cadastro real |
 | APIs | APROVADO | `tests/unit/ataques.test.ts` e 440 pedidos hostis simultâneos no servidor local | |
 | Cabeçalhos HTTP | APROVADO | `public/_headers`, sem violação de CSP no navegador | |
 | Segredos | APROVADO | Histórico do Git verificado; a única chave é a web do Firebase, pública por natureza | |
