@@ -7,7 +7,7 @@ APROVADO só quando houve teste executado.
 
 | Requisito | Situação | Evidência | Pendência |
 |---|---|---|---|
-| Isolamento (RLS) | APROVADO no emulador | `npm run test:rules`: 36 testes de regras e invasões | Publicar as regras no projeto real |
+| Isolamento (RLS) | APROVADO no emulador | `npm run test:rules`: 36 testes de regras e invasões | Regras publicadas em 26/12/2026; leitura e escrita sem login recusadas no banco real (403) |
 | Senhas | PARCIAL | Hash feito pelo Firebase; 12 caracteres e checagem de vazamento na tela, testadas | Exigir 12 no console: a tela pode ser contornada, e o servidor hoje aceita 6 |
 | Recuperação de conta | PARCIAL | Mensagem única; tokens de uso único são do Firebase | Testar no projeto real |
 | Sessões | APROVADO no emulador | 30 dias no servidor; trocar a senha derruba a antiga; painel com 1 hora e revogação | Lista de aparelhos da conta exige servidor com Admin SDK |
