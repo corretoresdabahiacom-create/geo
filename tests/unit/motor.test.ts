@@ -48,7 +48,7 @@ describe('cruzamento de registros', () => {
     const v = comparar({ nome: 'João da Silva', nascimento: '1885', pai: 'Manoel da Silva', mae: 'Rosa Pereira' }, { nome: 'Juan Silva', nascimento: '1886', pai: 'Manuel Silva', mae: 'Rosa Pereyra' });
     expect(v.nivel).toBe('forte'); expect(v.favor.join()).toContain('Nascimento');
   });
-  it('só o nome nunca dá correspondência forte', () => { const v = comparar({ nome: 'João Silva' }, { nome: 'João Silva' }); expect(v.nivel).toBe('possivel'); expect(v.contra.join()).toContain('Só o nome'); });
+  it('só o nome nunca dá correspondência forte', () => { const v = comparar({ nome: 'João Silva' }, { nome: 'João Silva' }); expect(v.nivel).toBe('possivel'); expect(v.pontos).toBe(60); expect(v.contra.join()).toContain('Só o nome'); });
   it('separa homônimos', () => {
     const c = cruzar([r('a', { nome: 'José Lima', nascimento: '1850' }), r('b', { nome: 'José Lima', nascimento: '1910' }), r('c', { nome: 'Jose Lima', nascimento: '1851', obito: '1900' })], PESOS);
     expect(c.homonimos).toHaveLength(2); expect(c.mesmaPessoa).toHaveLength(1);
@@ -109,13 +109,14 @@ describe('limites, painel e IA', () => {
     expect((await pedir('admin', e, a)).status).toBe(401); expect((await pedir('admin', e, a, { 'X-Admin': 'errada' })).status).toBe(401); expect((await pedir('admin', env(), a, { 'X-Admin': '' })).status).toBe(401);
     expect((await pedir('admin', e, a, { 'X-Admin': 'certa' })).status).toBe(200); expect((await pedir('admin', env({ ADMIN_TOKEN: 'certa', LIMITE_BUSCA: cheio }), a, { 'X-Admin': 'certa' })).status).toBe(429);
   });
-  const resposta = '```json\n{"tipo":"batismo","confianca":"talvez","pessoas":[{"nome":"Ana","papel":"rainha"},{"papel":"pai"}]}\n```';
+  const resposta = '```json\n{"tipo":"batismo","confianca":"talvez","data":"01/02/1890","pessoas":[{"nome":"Ana Teste","papel":"rainha"},{"nome":"José Teste","papel":"pai","idade":"não informada","profissao":"lavrador","nacionalidade":"vazio"},{"papel":"pai"}]}\n```';
   it('visitante nunca usa o Claude; quem administra usa, com queda para a IA gratuita', async () => {
     const chamadas = vi.fn(async () => Response.json({ content: [{ type: 'text', text: resposta }], usage: { input_tokens: 9, output_tokens: 5 } })); vi.stubGlobal('fetch', chamadas);
     const AI = { run: vi.fn(async () => ({ choices: [{ message: { content: resposta } }] })) }, e = env({ AI, ANTHROPIC_API_KEY: 'k', ADMIN_TOKEN: 'certa' });
-    expect(await (await pedir('transcrever', e, { imagem })).json()).toMatchObject({ motor: 'workersai', confianca: 'baixa', pessoas: [{ nome: 'Ana', papel: 'outro', idade: '' }] }); expect(chamadas).not.toHaveBeenCalled();
+    expect(await (await pedir('transcrever', e, { imagem })).json()).toMatchObject({ motor: 'workersai', confianca: 'baixa', evento: { data: '01/02/1890', lugar: '' }, pessoas: [{ nome: 'Ana Teste', papel: 'outro', idade: '' }, { nome: 'José Teste', papel: 'pai', idade: '', profissao: 'lavrador', nacionalidade: '' }] }); expect(chamadas).not.toHaveBeenCalled();
     expect(await (await pedir('transcrever', e, { imagem }, { 'X-Admin': 'certa' })).json()).toMatchObject({ motor: 'claude' });
     chamadas.mockResolvedValueOnce(Response.json({ error: { type: 'overloaded_error' } }, { status: 529 })); expect(await (await pedir('transcrever', e, { imagem }, { 'X-Admin': 'certa' })).json()).toMatchObject({ motor: 'workersai' });
+    AI.run.mockResolvedValueOnce({ choices: [{ message: { content: '{"tipo":"corta' } }] }); expect((await pedir('transcrever', e, { imagem })).status).toBe(200);
     AI.run.mockRejectedValue(new Error('cota')); expect((await pedir('transcrever', e, { imagem })).status).toBe(502);
   });
   it('teto diário do Claude', async () => {

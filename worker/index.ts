@@ -46,7 +46,7 @@ async function pedirIA(rota: 'transcrever' | 'orientar', req: Request, env: Env,
   if (rota === 'orientar' && (typeof b.pergunta !== 'string' || !b.pergunta.trim())) return erro(400, 'Escreva a pergunta.');
   if (rota === 'transcrever' && (typeof b.imagem !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(b.imagem))) return erro(400, 'Envie uma imagem JPG, PNG ou WebP.');
   // Claude é pago por uso: só atende quem administra, e com teto diário. Os visitantes usam a IA gratuita.
-  const motores = [gratuita(env.AI)];
+  const motores = [gratuita(env.AI), gratuita(env.AI)]; // a segunda tentativa cobre uma resposta travada ou cortada
   if (admin && env.ANTHROPIC_API_KEY && await chamadasHoje(env.DB, 'claude').catch(() => Infinity) < +(env.LIMITE_CLAUDE_DIA ?? 50)) motores.unshift(claude(env.ANTHROPIC_API_KEY, env.MODELO_CLAUDE));
   for (const m of motores) {
     const t = Date.now(), anotar = (x: object) => ctx.waitUntil(anotarUso(env.DB, m.id, { ms: Date.now() - t, ...x }).run().catch(e => console.error('uso', e)));

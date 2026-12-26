@@ -39,8 +39,8 @@ export function comparar(a: Ficha, b: Ficha, pesos: Pesos = PESOS, faixa: Faixa 
   if (a.local && b.local) { const s = compararNomes(a.local, b.local).valor, igual = s >= .5; somar(pesos.local, igual ? 1 : 0); (igual ? favor : contra).push(igual ? `Mesmo lugar: ${b.local}` : `Lugares diferentes: ${a.local} e ${b.local} (pode ser migração)`); }
   if (a.profissao && b.profissao) { const s = compararNomes(a.profissao, b.profissao).valor; somar(pesos.profissao, s); if (s > .75) favor.push(`Mesma profissão: ${b.profissao}`); }
 
-  const pontos = total ? Math.round(100 * ganho / total) : 0;
-  // Só o nome nunca basta para "forte": homônimos são comuns.
+  // Só o nome nunca basta para "forte" nem passa de 60 pontos: homônimos são comuns.
+  const pontos = Math.min(comparados > 1 ? 100 : 60, total ? Math.round(100 * ganho / total) : 0);
   const nivel: Nivel = grave || n.valor < .45 ? 'incompativel' : pontos >= 80 && comparados >= 3 ? 'forte' : pontos >= 60 && (comparados >= 2 || n.valor >= .9) ? 'possivel' : 'fraca';
   if (comparados === 1) contra.push('Só o nome pôde ser comparado');
   return { pontos, nivel, favor, contra, comparados };

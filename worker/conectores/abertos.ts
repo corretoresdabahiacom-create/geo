@@ -67,7 +67,9 @@ const archive: Conector = {
   dados: 'Livros de genealogia, nobiliarquias e inventários digitalizados', limite: 'Uso moderado', docs: 'https://archive.org/advancedsearch.php', prova: { sobrenome: 'Cavalcanti' }, aceita: temSobrenome,
   async buscar(p) {
     const lugar = e(p.lugar);
-    const q = `(${sobrenomeOu(p)}) AND (genealogia OR genealogy OR nobiliarchia OR nobiliario OR familias OR inventarios OR testamentos OR imigrantes)${lugar && ` AND (${lugar})`} AND mediatype:texts`;
+    // Só título e assunto: no texto integral e na descrição vêm obras sem relação com a família.
+    const em = (v: string) => `(title:(${v}) OR subject:(${v}))`;
+    const q = `${em(sobrenomeOu(p))} AND ${em('genealogia OR genealogy OR genealogie OR nobiliarchia OR nobiliario OR familia OR familias OR imigrantes')}${lugar && ` AND (${lugar})`} AND mediatype:texts`;
     const d = await json(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&fl[]=identifier&fl[]=title&fl[]=year&fl[]=creator&rows=8&output=json`);
     return { registros: (d?.response?.docs ?? []).map((o: any): Registro => ({ fonte: 'archive', tipo: 'livro', natureza: 'nao_verificada', titulo: curto(o.title), url: `https://archive.org/details/${encodeURIComponent(o.identifier)}`,
       instituicao: 'Internet Archive', resumo: curto(o.creator, 120), data: o.year && String(o.year), imagem: `https://archive.org/services/img/${encodeURIComponent(o.identifier)}` })) };
@@ -79,7 +81,7 @@ const wikipedia: Conector = {
   id: 'wikipedia', nome: 'Wikipédia', instituicao: 'Wikimedia Foundation', paises: [], natureza: 'colaborativa',
   dados: 'Artigos sobre famílias e pessoas', limite: 'Uso moderado, com identificação', docs: 'https://www.mediawiki.org/wiki/API:Search', prova: { sobrenome: 'Cavalcanti' },
   async buscar(p) {
-    const q = `${nomeCompleto(p)} ${p.lugar} (família OR genealogia)`.replace(/\s+/g, ' ').trim();
+    const q = `${p.nome ? `${nomeCompleto(p)} ${p.lugar}` : `intitle:"${p.sobrenome}" ${p.lugar} (sobrenome OR apelido OR genealogia OR "família ${p.sobrenome}")`}`.replace(/\s+/g, ' ').trim();
     const d = await json(`https://pt.wikipedia.org/w/api.php?format=json&action=query&list=search&srlimit=6&srsearch=${encodeURIComponent(q)}`);
     return { registros: (d?.query?.search ?? []).map((a: any): Registro => ({ fonte: 'wikipedia', tipo: 'pagina', natureza: 'colaborativa', titulo: a.title, url: `https://pt.wikipedia.org/?curid=${a.pageid}`, instituicao: 'Wikipédia em português',
       resumo: curto(a.snippet, 240).replace(/&(quot|#039|lt|gt|amp);/g, m => ENTIDADES[m]) })) };
@@ -90,7 +92,7 @@ const ddb: Conector = {
   id: 'ddb', nome: 'Biblioteca Digital Alemã', instituicao: 'Deutsche Digitale Bibliothek', paises: ['DE'], natureza: 'nao_verificada',
   dados: 'Processos de emigração e fichas pessoais de arquivos alemães', limite: 'Não publicado', docs: 'https://api.deutsche-digitale-bibliothek.de/', prova: { sobrenome: 'Schmidt' }, aceita: temSobrenome,
   async buscar(p) {
-    const nome = e(p.nome), q = `${sobrenomeOu(p)}${nome && ` AND ${nome}`} AND (Auswanderung OR Auswanderer OR Brasilien OR Personenakte OR Standesamt OR Kirchenbuch)`;
+    const nome = e(p.nome), q = `${sobrenomeOu(p)}${nome && ` AND ${nome}`} AND (Auswanderung OR Auswanderer OR Personenakte OR Standesamt OR Kirchenbuch)`;
     const d = await json(`https://api.deutsche-digitale-bibliothek.de/2/search/index/search/select?rows=10&fl=id,label,view,provider,objecttype&q=${encodeURIComponent(q)}`);
     return { registros: (d?.response?.docs ?? []).map((o: any): Registro => {
       const vista: string[] = o.view ?? [], titulo = curto(o.label), emigrou = /auswander|brasil/i.test(vista.join(' ') + titulo);
@@ -134,16 +136,17 @@ const arquivopt: Conector = {
   }
 };
 
-const EVENTOS: [RegExp, string][] = [[/overlijden/i, 'óbito'], [/geboorte/i, 'nascimento'], [/doop/i, 'batismo'], [/huwelijk|trouw/i, 'casamento'], [/begra/i, 'sepultamento']];
+const EVENTOS: [RegExp, string][] = [[/overlijden|death/i, 'óbito'], [/geboorte|birth/i, 'nascimento'], [/doop|baptism/i, 'batismo'], [/huwelijk|trouw|marriage/i, 'casamento'], [/begra|burial|funeral/i, 'sepultamento'], [/signature/i, 'assinatura']];
 const openarch: Conector = {
   id: 'openarch', nome: 'Open Archives', instituicao: 'Coret Genealogie, arquivos holandeses e belgas', paises: ['NL', 'BE'], natureza: 'transcrita',
   dados: 'Registros civis e paroquiais transcritos: nome, papel, data e lugar', limite: '4 pedidos por segundo', docs: 'https://www.openarchieven.nl/api/', prova: { sobrenome: 'Wanderley' }, aceita: temSobrenome,
   async buscar(p) {
+    // Muitas fichas vêm sem prenome ("#### Schmidt"): pede mais e fica com as dez primeiras com nome.
     const faixa = p.de || p.ate ? ` ${p.de || '1500'}-${p.ate || '1950'}` : '';
-    const d = await json(`https://api.openarch.nl/1.1/records/search.json?number=10&lang=en&name=${encodeURIComponent(nomeCompleto(p) + faixa)}`);
-    return { registros: (d?.response?.docs ?? []).map((o: any): Registro => {
+    const d = await json(`https://api.openarch.nl/1.1/records/search.json?number=50&lang=en&name=${encodeURIComponent(nomeCompleto(p) + faixa)}`);
+    return { registros: (d?.response?.docs ?? []).filter((o: any) => /^\p{L}/u.test(o.personname ?? '')).slice(0, 10).map((o: any): Registro => {
       const t = o.eventdate ?? {}, data = [t.day, t.month, t.year].filter(Boolean).map((n: number) => String(n).padStart(2, '0')).join('/'), ev = EVENTOS.find(([r]) => r.test(o.eventtype ?? ''))?.[1] ?? o.eventtype ?? 'registro', lugar = curto(o.eventplace, 60);
-      return { fonte: 'openarch', tipo: ev === 'sepultamento' ? 'cemiterio' : 'civil', natureza: 'transcrita', pais: 'NL', titulo: `${o.personname}: ${ev}`, url: o.url, instituicao: curto(o.archive_org ?? o.archive, 90), resumo: curto([o.relationtype, o.sourcetype], 120), data, local: lugar,
+      return { fonte: 'openarch', tipo: ev === 'sepultamento' ? 'cemiterio' : 'civil', natureza: 'transcrita', pais: 'NL', titulo: `${curto(o.personname)}: ${ev}`, url: o.url, instituicao: curto(o.archive_org ?? o.archive, 90), resumo: curto([o.relationtype, o.sourcetype], 120), data, local: lugar,
         pessoa: { nome: curto(o.personname), ...(ev === 'nascimento' || ev === 'batismo' ? { nascimento: data, local: lugar } : ev === 'óbito' ? { obito: data, localObito: lugar } : ev === 'casamento' ? { casamento: data } : {}) } };
     }) };
   }
