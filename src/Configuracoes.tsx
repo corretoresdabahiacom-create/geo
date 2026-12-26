@@ -40,13 +40,13 @@ function Inteligencias() {
   const [admin, setAdmin] = useState<boolean | null>(null), [d, setD] = useState<{ cofre: boolean; ias: EstadoIa[] }>({ cofre: true, ias: [] }), [erro, setErro] = useState('');
   const carregar = () => api<{ admin: boolean }>('fontes').then(async r => { if (r.admin) setD(await api('admin', { acao: 'ias' })); setAdmin(r.admin); setErro(''); }).catch(e => setErro(e.message));
   useEffect(() => { carregar(); }, []);
-  return (<><h3>Inteligências artificiais</h3>
+  return (<>{erro && <p role="alert" className="err">{erro}</p>}
+    {admin === false && <EntrarPainel entrou={carregar} />}
+    <h3>Inteligências artificiais</h3>
     <p>Com as chaves cadastradas, o ChatGPT trabalha primeiro, depois o Gemini e as outras, cada um sem ver a resposta do outro. O Claude recebe todas, volta aos registros e confere. Isso vale para a análise dos achados, a prova da ligação e a leitura de documentos.</p>
     <p className="nota">As chaves ficam cifradas no servidor e nunca voltam para a tela. Só atendem quem entra no painel: os visitantes continuam com a IA gratuita e não gastam o seu crédito. Nomes e documentos enviados são processados por cada empresa ligada.</p>
-    {erro && <p role="alert" className="err">{erro}</p>}
-    {admin === false && <EntrarPainel entrou={carregar} />}
     {admin && !d.cofre && <p className="err">O cofre das chaves ainda não foi criado. No PowerShell, na pasta do projeto, rode npm.cmd run painel.</p>}
     {admin && (Object.entries(IAS) as [IdIa, Ia][]).map(([id, ia]) => <CartaoIa key={id} id={id} ia={ia} atual={d.ias.find(x => x.id === id)} mudou={carregar} />)}</>);
 }
 
-export const Configuracoes = () => <section><h2>Configurações</h2><Aparencia /><Inteligencias /></section>;
+export const Configuracoes = () => <section><h2>Configurações</h2><Inteligencias /><Aparencia /></section>;

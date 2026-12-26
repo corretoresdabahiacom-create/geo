@@ -47,7 +47,7 @@ export function App() {
       {aba === 'arvore' && <Arvore pessoas={pessoas} guardar={guardar} procurar={procurar} historico={historico} documentos={documentos} />}
       {aba === 'cidadania' && <Cidadania pessoas={pessoas} />}
       {aba === 'fontes' && <Fontes />}
-      {aba === 'conta' && <>{Conta ? <Suspense fallback={<p>Carregando…</p>}><Conta /></Suspense>
+      {aba === 'conta' && <><p className="nota">Você administra o site? O login com senha e autenticador fica em <button className="link" onClick={() => setAba('config')}>Configurações</button></p>{Conta ? <Suspense fallback={<p>Carregando…</p>}><Conta /></Suspense>
         : <section><h2>Conta</h2><p>O login ainda não foi ligado neste site. O restante funciona sem ele.</p></section>}<Privacidade /></>}
       {aba === 'config' && <Configuracoes />}
       {aba === 'legal' && <Legal />}
