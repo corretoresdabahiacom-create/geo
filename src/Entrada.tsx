@@ -7,6 +7,7 @@ import { auth } from './firebase';
 import { Legal } from './Legal';
 import { fimDaAbertura, Marca } from './Marca';
 import { createPersonalOrg } from './orgs';
+import { Rodape } from './Rodape';
 import { mensagemDaConta, MINIMO, problemaDaSenha } from './senha';
 
 const SESSAO = 30 * 864e5; // o mesmo prazo de firestore.rules
@@ -100,5 +101,5 @@ export default function Entrada({ children }: { children: ReactNode }) {
   if (!falta) return <>{children}</>;
   return (<div className={legal ? 'folha' : 'folha entrada'}><header><Marca /><h1>GeneaBrasil AI</h1><p className="lema">Livro de assentos, sobrenomes e parentescos</p></header>
     <main><div hidden={legal}>{falta}</div>{legal && <Legal />}</main>
-    <footer><button className="link" onClick={() => { setLegal(!legal); scrollTo(0, 0); }}>{legal ? 'Voltar' : 'Privacidade, termos e pedidos sobre seus dados'}</button></footer></div>);
+    <Rodape texto={legal ? 'Voltar' : 'Privacidade, termos e cookies'} legal={() => { setLegal(!legal); scrollTo(0, 0); }} /></div>);
 }

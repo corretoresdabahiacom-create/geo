@@ -104,7 +104,7 @@ export function Busca({ inicial, tipoInicial, anotar, juntar, pessoas, procurar 
   return (<>
     <form className="termo" onSubmit={(e: FormEvent) => { e.preventDefault(); buscar(c); }}>
       <p>Procuro por {campo('nome', 'nome')} da família {campo('sobrenome', 'sobrenome')},
-        natural de {campo('lugar', 'cidade ou estado')}, com nascimento entre {campo('de', 'ano', { ...ano, 'aria-label': 'Nascimento a partir do ano' })} e {campo('ate', 'ano', { ...ano, 'aria-label': 'Nascimento até o ano' })}.</p>
+        natural de {campo('lugar', 'cidade ou estado')}, com nascimento entre {campo('de', 'ano', { ...ano, 'aria-label': 'Nascimento a partir do ano' })} e <span className="junto">{campo('ate', 'ano', { ...ano, 'aria-label': 'Nascimento até o ano' })}.</span></p>
       <button className="lacre" disabled={estado === 'buscando'}>{estado === 'buscando' ? 'Buscando' : 'Buscar'}</button>
       <details className="avancada"><summary>Busca avançada: parentes, datas e país</summary><div className="ficha">
         {extra('pai', 'Nome do pai')}{extra('mae', 'Nome da mãe')}{extra('conjuge', 'Nome do cônjuge')}{extra('casamento', 'Ano do casamento', true)}{extra('obito', 'Ano do falecimento', true)}

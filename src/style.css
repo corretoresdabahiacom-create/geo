@@ -224,3 +224,16 @@ nav button{display:inline-flex;flex-direction:column;align-items:center;gap:.15r
 .retrato{display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap}.retrato .medalha{font-size:2.2rem;margin:.2rem}
 .sugestoes{display:grid;gap:.5rem}.sugestoes>button:not(.link){display:grid;text-align:left;background:var(--campo);color:var(--tinta);border:1.5px dashed var(--lacre);animation:brotar .35s ease-out both}.sugestoes b{font-weight:400}.sugestoes small{font:italic .95rem var(--corpo);color:var(--desbotada)}.sugestoes .link{justify-self:start}
 .retrato>div{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:center}
+
+/* Início: o menu ocupa a tela. Nas outras telas do celular, só o botão de voltar, para o conteúdo aparecer logo. */
+.inicio{display:flex;flex-direction:column;min-height:calc(100dvh - 3rem)}.inicio header{flex:1;display:flex;flex-direction:column;align-items:center}.inicio main{display:contents}.inicio .aviso:empty{display:none}
+html[data-estilo] .inicio nav{flex:1;width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:.8rem;padding:.8rem;align-content:stretch}
+html[data-estilo] .inicio nav button{justify-content:center;gap:.6rem;min-height:8rem;padding:.8rem .4rem;font-size:1.35rem;border:1.5px solid var(--linha);border-radius:.4rem .7rem .5rem .8rem;background:var(--campo);animation:brotar .45s cubic-bezier(.3,1.5,.6,1) both}
+.inicio nav .icone{width:3rem;height:3rem;stroke-width:1.5;color:var(--lacre)}.inicio nav .icone path{animation:tracar .8s ease-out .3s both}.inicio nav button:last-child:nth-child(4n+3){grid-column:span 2}
+.inicio nav button:nth-child(2){animation-delay:.06s}.inicio nav button:nth-child(3){animation-delay:.12s}.inicio nav button:nth-child(4){animation-delay:.18s}.inicio nav button:nth-child(5){animation-delay:.24s}.inicio nav button:nth-child(6){animation-delay:.3s}.inicio nav button:nth-child(7){animation-delay:.36s}
+.voltar{display:inline-flex;align-items:center;gap:.5rem}.voltar .icone{rotate:180deg}.voltar:hover .icone{translate:-4px 0}.dentro nav{margin-bottom:1rem}.dentro .voltar{margin-bottom:1.4rem}.dentro header{text-align:left}.dentro header>:is(h1,.lema){text-align:center}.dentro header>.marca{display:block;margin:0 auto}
+html[data-estilo=cartorio] .dentro header>*,html[data-estilo=leitura] .dentro header>*{text-align:left;margin-left:0}
+.perigo,html[data-estilo] button.perigo{background:#b3261e;color:#fff;border-color:#7d1410}.perigo:hover{background:#8c1a14}footer .perigo{margin-top:1rem}footer dialog{text-align:left;font-size:1.2rem}
+@media(max-width:44rem){.inicio{min-height:calc(100dvh - 8.5rem)}html[data-estilo] .inicio nav{grid-template-columns:repeat(2,1fr)}html[data-estilo] .inicio nav button{min-height:6.6rem}.inicio nav button:last-child:nth-child(odd){grid-column:1/-1}
+ .dentro nav,.dentro .lema{display:none}.dentro .marca{width:2.6rem;height:2.6rem}html[data-estilo] .dentro h1{font-size:1.6rem;margin-bottom:1rem}}
+.junto{white-space:nowrap}

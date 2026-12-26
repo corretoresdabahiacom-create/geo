@@ -5,6 +5,7 @@ import { type Acao, caminhos, type Dica, dicasDe, partesDoSobrenome, type Sugest
 import { acrescentar, ancestrais, type Documento, fichaDe, type Laco, nomeDe, parentesco, type Pessoa, pessoaVazia, podeEstarViva } from './familia';
 import { type Fotos, gravarFotos, lerFotos, reduzirFoto } from './fotos';
 import { Icone } from './Icone';
+import { Janela } from './Janela';
 import { palavras, semAcento, separar } from './nomes';
 import { PAISES, type Pais } from './tipos';
 import { anoDe, comparar } from './vinculo';
@@ -17,12 +18,6 @@ const primeiro = (p: Pessoa) => p.nome.split(' ')[0] || nomeDe(p);
 const iniciais = (p: Pessoa) => [p.nome, p.sobrenome].map(x => (palavras(x)[0] ?? x.trim())[0] ?? '').join('').toUpperCase() || '?';
 const datas = (p: Pessoa, l: Pessoa[]) => { const n = anoDe(p.nascimento), o = anoDe(p.obito); return o ? `${n ?? '?'}–${o}` : podeEstarViva(p, l) ? n ? `${n}` : 'viva' : n ? `${n}–?` : 'falecida'; };
 export const consultaDe = (p: Pessoa, mapa: Map<string, Pessoa>) => { const n = anoDe(p.nascimento); return { nome: p.nome, sobrenome: p.sobrenome, lugar: p.local.split(',')[0], de: n ? String(n - 3) : '', ate: n ? String(n + 3) : '', pai: mapa.get(p.pai)?.nome ?? '', mae: mapa.get(p.mae)?.nome ?? '' }; };
-
-function Janela({ titulo, fechar, children }: { titulo: string; fechar: () => void; children: React.ReactNode }) {
-  const d = useRef<HTMLDialogElement>(null);
-  useEffect(() => { d.current!.showModal(); }, []);
-  return (<dialog ref={d} className="janela" aria-label={titulo} onClose={fechar} onClick={e => { if (e.target === d.current) d.current!.close(); }}><div><h3>{titulo}</h3>{children}<button type="button" className="link" onClick={() => d.current!.close()}>Fechar</button></div></dialog>);
-}
 
 /** Nomes prováveis para tocar e usar. De quem já faleceu, pergunta também às fontes públicas; de quem vive, não: esse dado não é público. */
 function Sugestoes({ alvo, laco, pessoas, documentos, usar, lerDocumento }: { alvo: Pessoa; laco: 'pai' | 'mae'; pessoas: Pessoa[]; documentos: Documento[]; usar: (s: Sugestao) => void; lerDocumento: () => void }) {
