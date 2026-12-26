@@ -7,8 +7,9 @@ import { CONECTORES } from '../../worker/conectores';
 import { podeEstarViva as registroVivo } from '../../worker/conectores/base';
 import { ACERVOS } from '../../src/acervos';
 import { analisar } from '../../src/nacionalidade';
-import { caminhos, dicasDe, paisDe } from '../../src/dicas';
-import { acrescentar, aplicar, descendentes, juntar, type Laco, linhaDireta, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from '../../src/familia';
+import { caminhos, dicasDe, paisDe, sugerirGenitor } from '../../src/dicas';
+import { moldarFotos } from '../../src/fotos';
+import { acrescentar, aplicar, type Documento, moldarDocumentos, descendentes, juntar, type Laco, linhaDireta, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from '../../src/familia';
 import { provar } from '../../src/prova';
 import { deGedcom, deGedcomX, paraGedcom, paraGedcomX } from '../../src/gedcom';
 import { grafias } from '../../src/grafias';
@@ -224,4 +225,16 @@ describe('quadro da família', () => {
     expect(t([eu], 'eu')).toMatch(/quatro avós/); const l = com([eu], 'eu', 'mae', { id: 'm', nome: 'Rosa', sexo: 'F', nascimento: '1975' }); expect(t(l, 'eu')).toMatch(/!Rosa teria 5 anos/); expect(t(l, 'eu')).toMatch(/Falta o pai/);
     expect(t([pessoa({ id: 'v', nome: 'José', nascimento: '1870', local: 'Salvador, BA' })], 'v')).toMatch(/livros da igreja/);
   });
+});
+
+describe('sugestão de pai e mãe', () => {
+  const s = (p: Partial<Pessoa>, k: 'pai' | 'mae', d: Documento[] = []) => sugerirGenitor(pessoa(p), k, d).map(x => `${x.nome}|${x.sobrenome}`);
+  it('segue o costume dos sobrenomes, com partícula e Filho', () => {
+    expect([s({ nome: 'Ana', sobrenome: 'Modelo da Silva' }, 'pai'), s({ nome: 'Ana', sobrenome: 'Modelo da Silva' }, 'mae'), s({ nome: 'José', sobrenome: 'Modelo Filho' }, 'pai'), s({ nome: 'Ana', sobrenome: 'Modelo' }, 'mae')]).toEqual([['|da Silva'], ['|Modelo'], ['José|Modelo'], []]);
+  });
+  it('põe na frente o que o documento diz, inclusive os avós, e ignora documento de outra pessoa', () => {
+    const c = (nome: string, papel: string) => ({ nome, papel, idade: '', profissao: '', nacionalidade: '', origem: '' }), d = moldarDocumentos([{ id: '1', imagem: 'data:image/jpeg;base64,AA', t: { tipo: 'Certidão', pessoas: [c('Ana Exemplo Modelo', 'principal'), c('João Modelo', 'pai'), c('Rosa Exemplo', 'mae'), c('Manuel Modelo', 'avo_paterno')] } }]);
+    expect(s({ nome: 'Ana', sobrenome: 'Exemplo Modelo' }, 'pai', d)[0]).toBe('João|Modelo'); expect(s({ nome: 'João', sobrenome: 'Modelo' }, 'pai', d)[0]).toBe('Manuel|Modelo'); expect(s({ nome: 'Carlos', sobrenome: 'Outro' }, 'pai', d)).toEqual(['|Outro']);
+  });
+  it('só aceita foto que é mesmo imagem', () => expect(moldarFotos({ a: 'data:image/jpeg;base64,AAAA', b: 'data:text/html,<script>', c: 3 })).toEqual({ a: 'data:image/jpeg;base64,AAAA' }));
 });

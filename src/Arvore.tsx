@@ -12,7 +12,7 @@ import { NATUREZAS, type Natureza } from './tipos';
 import { MUNDO } from './mundo';
 import { anoDe } from './vinculo';
 
-type Props = { pessoas: Pessoa[]; guardar: Guardar; procurar: Procurar; historico: Mudanca[]; documentos: Documento[]; cidadania: (pais: Pais, eu: string, origem: string) => void };
+type Props = { pessoas: Pessoa[]; guardar: Guardar; procurar: Procurar; historico: Mudanca[]; documentos: Documento[]; lerDocumento: () => void; cidadania: (pais: Pais, eu: string, origem: string) => void };
 const VISTAS = { quadro: 'Quadro da família', tarefas: 'Tarefas e dicas', prova: 'Prova da ligação', ascendente: 'Antepassados', descendente: 'Descendentes', geracoes: 'Por gerações', tempo: 'Linha do tempo', mapa: 'Mapa de migração', cemiterios: 'Sepultamentos', relatorio: 'Relatório' } as const;
 type Vista = keyof typeof VISTAS;
 const CAMPOS = [['nome', 'Nome'], ['sobrenome', 'Sobrenome'], ['nascimento', 'Nascimento'], ['local', 'Lugar de nascimento'], ['casamento', 'Casamento'], ['obito', 'Falecimento'], ['localObito', 'Lugar do falecimento'], ['sepultamento', 'Cemitério ou lugar de sepultamento'], ['profissao', 'Profissão'], ['nacionalidade', 'Nacionalidade'], ['naturalizacao', 'Data de naturalização']] as const;
@@ -46,7 +46,7 @@ function Relatorio({ pessoas, raiz }: { pessoas: Pessoa[]; raiz: Pessoa }) {
         {p.notas && <p className="escrito">{p.notas}</p>}{p.fontes.length > 0 ? <ul>{p.fontes.map((f, i) => <li key={i}>{f.texto} {f.url} [{NATUREZAS[f.natureza]}]</li>)}</ul> : p.viva !== 'sim' && <p className="nota">Sem fonte: {NATUREZAS.usuario.toLowerCase()}.</p>}</section>); })}</article></>);
 }
 
-export function Arvore({ pessoas, guardar, procurar, historico, documentos, cidadania }: Props) {
+export function Arvore({ pessoas, guardar, procurar, historico, documentos, lerDocumento, cidadania }: Props) {
   const [raiz, setRaiz] = useState(''), [vista, setVista] = useState<Vista>('quadro'), [edicao, setEdicao] = useState<Pessoa | null>(null), [erro, setErro] = useState(''), [comparada, setComparada] = useState('');
   const [idEu, setIdEu] = useState('');
   useEffect(() => { cacheGet<string>('eu').then(x => typeof x === 'string' && setIdEu(x)).catch(() => {}); }, []);
@@ -127,7 +127,7 @@ export function Arvore({ pessoas, guardar, procurar, historico, documentos, cida
     {inicio ? <><div className="filtros"><label>Pessoa central<select value={inicio.id} onChange={e => setRaiz(e.target.value)}>{pessoas.map(p => <option key={p.id} value={p.id}>{nomeDe(p)}</option>)}</select></label>
       <label>Ver como<select value={vista} onChange={e => setVista(e.target.value as Vista)}>{Object.entries(VISTAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label></div>
       {mapa.get(comparada) && comparada !== inicio.id && <p className="aviso-linha">{(g => g ? `${nomeDe(mapa.get(comparada)!)} é ${g} de ${nomeDe(inicio)}.` : `Não há parentesco registrado entre ${nomeDe(mapa.get(comparada)!)} e ${nomeDe(inicio)}. Sobrenome igual não basta.`)(parentesco(mapa.get(comparada)!, inicio, pessoas))}</p>}
-      {vista === 'quadro' && <Quadro pessoas={pessoas} guardar={guardar} procurar={procurar} eu={eu} souEu={souEu} foco={inicio} focar={setRaiz} ficha={ficha} cidadania={cidadania} />}
+      {vista === 'quadro' && <Quadro documentos={documentos} lerDocumento={lerDocumento} pessoas={pessoas} guardar={guardar} procurar={procurar} eu={eu} souEu={souEu} foco={inicio} focar={setRaiz} ficha={ficha} cidadania={cidadania} />}
       {vista === 'tarefas' && <Tarefas pessoas={pessoas} eu={eu ?? inicio} procurar={procurar} ficha={ficha} />}
       {(vista === 'ascendente' || vista === 'descendente') && <ul className="ramos">{ramo(inicio, 'início', [inicio.id], vista === 'ascendente')}</ul>}
       {vista === 'prova' && <Ligacao pessoas={pessoas} pessoa={inicio} procurar={procurar} />}

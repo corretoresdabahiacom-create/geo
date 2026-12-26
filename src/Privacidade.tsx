@@ -1,6 +1,7 @@
 import { type ChangeEvent, type FormEvent, useState } from 'react';
 import { api } from './api';
 import { apagarTudo, cacheSet, copiarTudo } from './cache';
+import { moldarFotos } from './fotos';
 import { baixar, moldarArvore, moldarDocumentos } from './familia';
 import { DIREITOS } from './tipos';
 
@@ -13,7 +14,7 @@ export function Privacidade() {
       // Só entra o que tem a forma esperada; o resto do arquivo é ignorado.
       const arvore = moldarArvore(d.arvore), documentos = moldarDocumentos(d.documentos);
       if (!confirm(`Trocar o que está neste navegador por esta cópia, com ${arvore.length} pessoas e ${documentos.length} documentos?`)) return;
-      await cacheSet('arvore', arvore); await cacheSet('eu', typeof d.eu === 'string' ? d.eu : ''); await cacheSet('documentos', documentos); location.reload();
+      await cacheSet('arvore', arvore); await cacheSet('eu', typeof d.eu === 'string' ? d.eu : ''); await cacheSet('fotos', moldarFotos(d.fotos)); await cacheSet('documentos', documentos); location.reload();
     } catch { setM('Este arquivo não é uma cópia do GeneaBrasil.'); }
   }
   return (<section><h2>Seus dados</h2>

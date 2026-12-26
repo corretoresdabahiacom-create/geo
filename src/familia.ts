@@ -106,7 +106,7 @@ export function juntar(p: Pessoa, r: Registro): Pessoa {
 }
 
 /** O que a transcrição diz de cada pessoa citada, com os parentes pela posição no documento. */
-const PARENTES: Partial<Record<Papel, [pai: Papel | '', mae: Papel | '', conjuge: Papel | '']>> = { principal: ['pai', 'mae', 'conjuge'], pai: ['avo_paterno', 'avo_paterna', 'mae'], mae: ['avo_materno', 'avo_materna', 'pai'], conjuge: ['', '', 'principal'], filho: ['principal', 'conjuge', ''] };
+export const PARENTES: Partial<Record<Papel, [pai: Papel | '', mae: Papel | '', conjuge: Papel | '']>> = { principal: ['pai', 'mae', 'conjuge'], pai: ['avo_paterno', 'avo_paterna', 'mae'], mae: ['avo_materno', 'avo_materna', 'pai'], conjuge: ['', '', 'principal'], filho: ['principal', 'conjuge', ''] };
 export function fichaCitada(t: Transcricao, c: Citada, chefeMulher = false): Ficha {
   const nome = (k: Papel | '') => (k && t.pessoas.find(p => p.papel === k)?.nome) || '', [a, b, cj] = PARENTES[c.papel] ?? ['', '', ''], [pai, mae] = c.papel === 'filho' && chefeMulher ? [b, a] : [a, b];
   const tipo = tipoFonte(t.tipo), eu = c.papel === 'principal', ano = anoDe(t.evento.data), idade = +(/^\D*(\d{1,3})(?!\d)(?!\s*(m[eê]s|dia))/i.exec(c.idade)?.[1] ?? NaN);

@@ -47,7 +47,7 @@ export function App() {
       <p role="status" className="aviso">{aviso}</p>
       <div hidden={aba !== 'busca'}><Busca key={pedido.n} inicial={pedido.consulta} tipoInicial={pedido.tipo} anotar={anotar} juntar={juntarA} procurar={procurar} pessoas={pessoas} /></div>
       <div hidden={aba !== 'leitura'}><Leitura pessoas={pessoas} guardar={guardar} documentos={documentos} guardarDocs={guardarDocs} procurar={procurar} /></div>
-      {aba === 'arvore' && <Arvore pessoas={pessoas} guardar={guardar} procurar={procurar} historico={historico} documentos={documentos} cidadania={(pais, eu, origem) => { setRumo({ pais, eu, origem }); setAba('cidadania'); scrollTo(0, 0); }} />}
+      {aba === 'arvore' && <Arvore pessoas={pessoas} guardar={guardar} procurar={procurar} historico={historico} documentos={documentos} lerDocumento={() => { setAba('leitura'); scrollTo(0, 0); }} cidadania={(pais, eu, origem) => { setRumo({ pais, eu, origem }); setAba('cidadania'); scrollTo(0, 0); }} />}
       {aba === 'cidadania' && <Cidadania pessoas={pessoas} inicial={rumo} />}
       {aba === 'fontes' && <Fontes />}
       {aba === 'conta' && <><p className="nota">Você administra o site? O login com senha e autenticador fica em <button className="link" onClick={() => setAba('config')}>Configurações</button></p>{Conta ? <Suspense fallback={<p>Carregando…</p>}><Conta /></Suspense>

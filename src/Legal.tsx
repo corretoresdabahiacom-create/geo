@@ -10,7 +10,7 @@ export function Legal() {
     <h2>Privacidade e termos</h2><p className="nota">Versão de {VERSAO_TEXTOS}.</p><Quem />
     <Titular />
     <details open><summary>Política de privacidade</summary>
-      <h3>O que fica só com você</h3><p>Árvore, fotos de documentos, transcrições e investigações ficam no seu navegador. Não temos acesso a elas. Quem usa o mesmo navegador tem: em computador compartilhado, apague tudo ao terminar, em Conta.</p>
+      <h3>O que fica só com você</h3><p>Árvore, fotos das pessoas e de documentos, transcrições e investigações ficam no seu navegador. Não temos acesso a elas. Quem usa o mesmo navegador tem: em computador compartilhado, apague tudo ao terminar, em Conta.</p>
       <h3>O que sai do seu aparelho</h3>
       <ul><li><b>Nomes, datas e lugares da busca:</b> vão ao nosso servidor, que consulta as fontes listadas em Fontes. Servem para responder à sua busca (execução do serviço que você pediu). Não ficam gravados com você: guardamos só contagem, tempo e erros de cada fonte. A resposta de cada fonte pode ficar até um dia na memória temporária da rede da Cloudflare.</li>
         <li><b>Foto de documento, perguntas e análises por IA:</b> são processadas pela Cloudflare Workers AI e não são guardadas por nós. Na análise vão os registros achados, com nomes, datas e lugares. Na prova da ligação, quem pode estar vivo não é enviado.</li>

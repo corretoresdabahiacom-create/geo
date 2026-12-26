@@ -1,6 +1,6 @@
-import { ancestrais, linhaDireta, nomeDe, type Pessoa, podeEstarViva } from './familia';
+import { ancestrais, type Documento, linhaDireta, nomeDe, PARENTES, type Pessoa, podeEstarViva } from './familia';
 import { analisar, type PaisCidadania, REGRAS } from './nacionalidade';
-import { palavras, semAcento } from './nomes';
+import { compararNomes, palavras, semAcento, separar } from './nomes';
 import { type Pais, PAISES } from './tipos';
 import { anoDe } from './vinculo';
 
@@ -50,5 +50,27 @@ export function caminhos(eu: Pessoa, l: Pessoa[]): Caminho[] {
     const temRegra = Object.hasOwn(REGRAS, pais), a = temRegra ? analisar(pais as PaisCidadania, linha) : undefined;
     r.push({ pais, origem, linha, temRegra, via: a?.via ?? '', obstaculo: a?.pontos.find(p => p.tipo === 'contra')?.texto });
   }
+  return r;
+}
+
+/** Sobrenomes na ordem em que aparecem, com a partícula junto: "Pinto da Silva Filho" vira ["Pinto", "da Silva"] e final "Filho". */
+export function partesDoSobrenome(s: string): { partes: string[]; final: string } {
+  const t = s.trim().split(/\s+/).filter(Boolean), final = t.length > 1 && /^(filho|j[uú]nior|jr\.?|neto|sobrinho|segundo)$/i.test(t.at(-1)!) ? t.pop()! : '', partes: string[] = []; let junto = '';
+  for (const p of t) if (/^(d[aeo]s?|di|del|della|e|von|van|der)$/i.test(p)) junto += `${p} `; else { partes.push(junto + p); junto = ''; }
+  return { partes, final };
+}
+export type Sugestao = { nome: string; sobrenome: string; motivo: string };
+/** Quem pode ser o pai ou a mãe, pelo que já está neste navegador. Vem primeiro o que um documento diz; o sobrenome é só costume. */
+export function sugerirGenitor(p: Pessoa, k: 'pai' | 'mae', documentos: Documento[]): Sugestao[] {
+  const r: Sugestao[] = [], por = (nome: string, motivo: string) => { const n = nome.trim(); if (palavras(n).length && !r.some(x => semAcento(`${x.nome} ${x.sobrenome}`.trim()) === semAcento(n))) r.push({ ...separar(n), motivo }); };
+  for (const f of p.fontes) { const n = f.ficha[k]; if (n) por(n, `Citado em: ${f.texto || 'documento da ficha'}`); }
+  for (const d of documentos) for (const c of d.t.pessoas) {
+    const papel = PARENTES[c.papel]?.[k === 'pai' ? 0 : 1]; if (!papel || compararNomes(nomeDe(p), c.nome).valor < .85) continue;
+    const g = d.t.pessoas.find(x => x.papel === papel); if (g) por(g.nome, `Lido em: ${d.t.tipo || 'documento'}`);
+  }
+  const { partes, final } = partesDoSobrenome(p.sobrenome);
+  if (k === 'pai' && /^(filho|j)/i.test(final)) r.push({ nome: p.nome, sobrenome: partes.join(' '), motivo: `Quem termina em ${final} costuma ter o nome do pai` });
+  else if (k === 'pai' && partes.length) r.push({ nome: '', sobrenome: partes.at(-1)!, motivo: 'O último sobrenome costuma vir do pai' });
+  else if (k === 'mae' && partes.length > 1) r.push({ nome: '', sobrenome: partes.slice(0, -1).join(' '), motivo: 'O primeiro sobrenome costuma vir da mãe' });
   return r;
 }

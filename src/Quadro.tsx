@@ -1,13 +1,15 @@
 import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Guardar, Procurar } from './App';
-import { type Acao, caminhos, type Dica, dicasDe } from './dicas';
-import { acrescentar, ancestrais, type Laco, nomeDe, parentesco, type Pessoa, pessoaVazia, podeEstarViva } from './familia';
+import { fluxo } from './api';
+import { type Acao, caminhos, type Dica, dicasDe, partesDoSobrenome, type Sugestao, sugerirGenitor } from './dicas';
+import { acrescentar, ancestrais, type Documento, fichaDe, type Laco, nomeDe, parentesco, type Pessoa, pessoaVazia, podeEstarViva } from './familia';
+import { type Fotos, gravarFotos, lerFotos, reduzirFoto } from './fotos';
 import { Icone } from './Icone';
-import { palavras } from './nomes';
+import { palavras, semAcento, separar } from './nomes';
 import { PAISES, type Pais } from './tipos';
-import { anoDe } from './vinculo';
+import { anoDe, comparar } from './vinculo';
 
-type Props = { pessoas: Pessoa[]; guardar: Guardar; procurar: Procurar; eu?: Pessoa; souEu: (id: string) => void; foco: Pessoa; focar: (id: string) => void; ficha: (p: Pessoa) => void; cidadania: (pais: Pais, eu: string, origem: string) => void };
+type Props = { documentos: Documento[]; lerDocumento: () => void; pessoas: Pessoa[]; guardar: Guardar; procurar: Procurar; eu?: Pessoa; souEu: (id: string) => void; foco: Pessoa; focar: (id: string) => void; ficha: (p: Pessoa) => void; cidadania: (pais: Pais, eu: string, origem: string) => void };
 type Novo = { alvo: Pessoa; laco: Laco };
 const NIVEIS = 4, TAMANHOS = [.5, .65, .8, 1, 1.2];
 const LACO: Record<Laco, string> = { pai: 'Pai', mae: 'Mãe', conjuge: 'Cônjuge', filho: 'Filho ou filha' };
@@ -22,14 +24,29 @@ function Janela({ titulo, fechar, children }: { titulo: string; fechar: () => vo
   return (<dialog ref={d} className="janela" aria-label={titulo} onClose={fechar} onClick={e => { if (e.target === d.current) d.current!.close(); }}><div><h3>{titulo}</h3>{children}<button type="button" className="link" onClick={() => d.current!.close()}>Fechar</button></div></dialog>);
 }
 
+/** Nomes prováveis para tocar e usar. De quem já faleceu, pergunta também às fontes públicas; de quem vive, não: esse dado não é público. */
+function Sugestoes({ alvo, laco, pessoas, documentos, usar, lerDocumento }: { alvo: Pessoa; laco: 'pai' | 'mae'; pessoas: Pessoa[]; documentos: Documento[]; usar: (s: Sugestao) => void; lerDocumento: () => void }) {
+  const viva = podeEstarViva(alvo, pessoas), procura = !viva && !!alvo.sobrenome, [fora, setFora] = useState<Sugestao[]>([]), [estado, setEstado] = useState(procura ? 'Procurando nas fontes públicas…' : '');
+  useEffect(() => {
+    if (!procura) return; let vivo = true; const mapa = new Map(pessoas.map(p => [p.id, p])), minha = fichaDe(alvo, mapa);
+    fluxo(`buscar?${new URLSearchParams(Object.entries(consultaDe(alvo, mapa)).filter(([, v]) => v))}`, e => { for (const x of e.registros ?? []) { const n = x.pessoa?.[laco]; if (!vivo || !n || !['forte', 'possivel'].includes(comparar(minha, x.pessoa!).nivel)) continue; setFora(l => l.some(y => semAcento(`${y.nome} ${y.sobrenome}`) === semAcento(n)) || l.length > 5 ? l : [...l, { ...separar(n), motivo: `${x.titulo}, ${x.instituicao}. Pode ser homônimo: confira` }]); } })
+      .then(() => vivo && setEstado('ok'), () => vivo && setEstado('As fontes públicas não responderam agora.'));
+    return () => { vivo = false; };
+  }, []);
+  const l = [...sugerirGenitor(alvo, laco, documentos), ...fora];
+  return (<div className="sugestoes">{l.length > 0 && <><p>Sugestões. Toque para usar:</p>{l.map((s, i) => <button type="button" key={i} onClick={() => usar(s)}><b>{`${s.nome || '…'} ${s.sobrenome}`.trim()}</b><small>{s.motivo}</small></button>)}</>}
+    <p className="nota" role="status">{estado === 'ok' ? fora.length ? '' : 'As fontes públicas não trouxeram este nome.' : estado}{viva && `Esta pessoa pode estar viva, e a filiação de pessoas vivas não é pública. Com uma foto da certidão, o site lê os nomes dos pais e dos avós.`}</p>
+    {(viva || estado === 'ok' && !fora.length) && <button type="button" className="link" onClick={lerDocumento}>Ler uma certidão</button>}</div>);
+}
+
 /** Poucas perguntas por vez: o resto fica na ficha completa. */
-export function Rapida({ titulo, sugestao, botao, dica, enviar }: { titulo?: string; sugestao: Partial<Pessoa>; botao: string; dica?: string; enviar: (p: Pessoa) => void }) {
+export function Rapida({ titulo, sugestao, botao, dica, enviar, apoio }: { apoio?: (usar: (s: Sugestao) => void) => React.ReactNode; titulo?: string; sugestao: Partial<Pessoa>; botao: string; dica?: string; enviar: (p: Pessoa) => void }) {
   const [p, setP] = useState<Pessoa>({ ...pessoaVazia(), ...sugestao }), [cidade, setCidade] = useState(''), [pais, setPais] = useState('');
   const m = (x: Partial<Pessoa>) => setP({ ...p, ...x });
   return (<form className="rapida" onSubmit={(e: FormEvent) => { e.preventDefault(); enviar({ ...p, nome: p.nome.trim(), sobrenome: p.sobrenome.trim(), local: [cidade.trim(), pais].filter(Boolean).join(', ') }); }}>
-    {titulo && <h3>{titulo}</h3>}{dica && <p className="nota">{dica}</p>}
+    {titulo && <h3>{titulo}</h3>}{dica && <p className="nota">{dica}</p>}{apoio?.(s => m({ sobrenome: s.sobrenome, ...(s.nome && { nome: s.nome }) }))}
     <label>Nome<input value={p.nome} onChange={e => m({ nome: e.target.value })} required autoComplete="off" autoFocus={!titulo} /></label>
-    <label>Sobrenome{p.sexo === 'F' && ' de solteira'}<input value={p.sobrenome} onChange={e => m({ sobrenome: e.target.value })} autoComplete="off" /></label>
+    <label>Sobrenome{p.sexo === 'F' && ' de solteira'}<input value={p.sobrenome} placeholder="todos os sobrenomes, na ordem" onChange={e => m({ sobrenome: e.target.value })} autoComplete="off" /></label>
     {!sugestao.sexo && <label>Sexo<select value={p.sexo} onChange={e => m({ sexo: e.target.value as Pessoa['sexo'] })}><option value="">não informar</option><option value="F">feminino</option><option value="M">masculino</option></select></label>}
     <label>Nascimento<input value={p.nascimento} placeholder="ano ou dia/mês/ano" onChange={e => m({ nascimento: e.target.value })} autoComplete="off" /></label>
     <label>Cidade onde nasceu<input value={cidade} onChange={e => setCidade(e.target.value)} autoComplete="off" /></label>
@@ -38,8 +55,15 @@ export function Rapida({ titulo, sugestao, botao, dica, enviar }: { titulo?: str
     <button>{botao}</button></form>);
 }
 
-export function Quadro({ pessoas, guardar, procurar, eu, souEu, foco, focar, ficha, cidadania }: Props) {
+export function Quadro({ documentos, lerDocumento, pessoas, guardar, procurar, eu, souEu, foco, focar, ficha, cidadania }: Props) {
   const mapa = new Map(pessoas.map(p => [p.id, p])), [novo, setNovo] = useState<Novo | null>(null), [aberta, setAberta] = useState(''), [tam, setTam] = useState(2), quadro = useRef<HTMLDivElement>(null), base = eu ?? foco;
+  const [fotos, setFotos] = useState<Fotos>({}), [erroFoto, setErroFoto] = useState('');
+  useEffect(() => { lerFotos().then(setFotos).catch(() => {}); }, []);
+  async function porFoto(id: string, f?: File) {
+    setErroFoto('');
+    try { const { [id]: _, ...resto } = await lerFotos(), novas = f ? { ...resto, [id]: await reduzirFoto(f) } : resto; await gravarFotos(novas); setFotos(novas); } catch (e) { setErroFoto((e as Error).message || 'Sem espaço para guardar a foto neste navegador.'); }
+  }
+  const medalha = (x: Pessoa) => <span className="medalha">{fotos[x.id] ? <img src={fotos[x.id]} alt="" /> : iniciais(x)}</span>;
   useLayoutEffect(() => { const q = quadro.current, c = q?.querySelector<HTMLElement>('[data-foco]'); if (q && c) q.scrollLeft += c.getBoundingClientRect().left + c.offsetWidth / 2 - q.getBoundingClientRect().left - q.clientWidth / 2; }, [foco.id, tam, pessoas.length]);
   const graus = ancestrais(base.id, mapa), conta = (n: number) => [...graus.values()].filter(x => x === n).length, p = mapa.get(aberta);
   // O próximo passo é a primeira lacuna da geração mais próxima; na mesma geração, vai do pai para a mãe.
@@ -49,18 +73,18 @@ export function Quadro({ pessoas, guardar, procurar, eu, souEu, foco, focar, fic
   function executar(a: Acao, x: Pessoa) { setAberta(''); if (a === 'pai' || a === 'mae') setNovo({ alvo: x, laco: a }); else if (a === 'ficha') ficha(x); else procurar(consultaDe(x, mapa)); }
   // Funções, não componentes: assim a animação só toca em quem acabou de entrar.
   const dicas = (l: Dica[], x: Pessoa) => <ul className="dicas">{l.map(d => <li key={d.texto} className={d.alerta ? 'alerta' : ''}><Icone nome="dica" /><span>{d.texto} {d.acao && <button className="link" onClick={() => executar(d.acao!, x)}>{d.acao === 'pai' ? 'Acrescentar o pai' : d.acao === 'mae' ? 'Acrescentar a mãe' : d.acao === 'ficha' ? 'Abrir a ficha' : 'Procurar registros'}</button>}</span></li>)}</ul>;
-  const cartao = (x: Pessoa, papel: string) => <button key={x.id} className={`quem ${x.sexo}`} data-foco={x.id === foco.id || undefined} onClick={() => setAberta(x.id)}><span className="medalha">{iniciais(x)}</span><b>{nomeDe(x)}</b><small>{papel}</small><small>{datas(x, pessoas)}</small>{dicasDe(x, pessoas).some(d => d.alerta) && <em>conferir</em>}</button>;
+  const cartao = (x: Pessoa, papel: string) => <button key={x.id} className={`quem ${x.sexo}`} data-foco={x.id === foco.id || undefined} onClick={() => setAberta(x.id)}>{medalha(x)}<b>{nomeDe(x)}</b><small>{papel}</small><small>{datas(x, pessoas)}</small>{dicasDe(x, pessoas).some(d => d.alerta) && <em>conferir</em>}</button>;
   function galho(x: Pessoa, nivel: number, caminho: string[]) {
     // O caminho impede laço infinito em árvore importada com erro.
-    const lado = (k: 'pai' | 'mae') => { const g = mapa.get(x[k]); return g && !caminho.includes(g.id) ? galho(g, nivel + 1, [...caminho, g.id]) : <div className="galho"><button className="quem vago" onClick={() => setNovo({ alvo: x, laco: k })}><span className="medalha"><Icone nome="mais" /></span><b>{k === 'pai' ? 'Pai' : 'Mãe'}</b><small>de {primeiro(x)}</small></button></div>; };
+    const lado = (k: 'pai' | 'mae') => { const g = mapa.get(x[k]); return g && !caminho.includes(g.id) ? galho(g, nivel + 1, [...caminho, g.id]) : <div className="galho"><button className="quem vago" onClick={() => setNovo({ alvo: x, laco: k })}><span className="medalha"><Icone nome="mais" /></span><b>{k === 'pai' ? 'Pai' : 'Mãe'}</b><small>de {primeiro(x)}</small>{(q => q && <small>talvez {`${q.nome} ${q.sobrenome}`.trim()}</small>)(sugerirGenitor(x, k, documentos)[0])}</button></div>; };
     const tem = mapa.has(x.pai) || mapa.has(x.mae);
     return (<div className="galho" key={x.id}>{nivel < NIVEIS ? <div className="pais">{lado('pai')}{lado('mae')}</div> : tem && <button className="subir" aria-label={`Ver os antepassados de ${nomeDe(x)}`} onClick={() => focar(x.id)}><Icone nome="subir" /></button>}
       {cartao(x, x.id === base.id && eu ? 'você' : parentesco(x, base, pessoas) ?? '')}</div>);
   }
   const filhos = pessoas.filter(f => f.pai === foco.id || f.mae === foco.id), conjuges = foco.conjuges.map(c => mapa.get(c)).filter(x => !!x);
   function sugestao({ alvo, laco }: Novo): Partial<Pessoa> {
-    const ult = alvo.sobrenome.trim().split(/\s+/).at(-1) ?? '';
-    return laco === 'pai' ? { sexo: 'M', sobrenome: ult } : laco === 'mae' ? { sexo: 'F' } : laco === 'filho' ? { sobrenome: alvo.sexo === 'F' ? '' : ult } : { sexo: alvo.sexo === 'M' ? 'F' : alvo.sexo === 'F' ? 'M' : '' };
+    const ult = partesDoSobrenome(alvo.sobrenome).partes.at(-1) ?? '', costume = laco === 'pai' || laco === 'mae' ? sugerirGenitor(alvo, laco, []).at(-1)?.sobrenome ?? '' : '';
+    return laco === 'pai' ? { sexo: 'M', sobrenome: costume } : laco === 'mae' ? { sexo: 'F', sobrenome: costume } : laco === 'filho' ? { sobrenome: alvo.sexo === 'F' ? '' : ult } : { sexo: alvo.sexo === 'M' ? 'F' : alvo.sexo === 'F' ? 'M' : '' };
   }
   return (<>
     <div className="guia"><div><b>{!falta ? 'Todos os quadros estão preenchidos' : falta.id === eu?.id ? `Próximo passo: ${mapa.has(falta.pai) ? 'sua mãe' : 'seu pai'}` : `Próximo passo: ${mapa.has(falta.pai) ? 'a mãe' : 'o pai'} de ${primeiro(falta)}`}</b>
@@ -76,9 +100,10 @@ export function Quadro({ pessoas, guardar, procurar, eu, souEu, foco, focar, fic
       <p>{r.temRegra ? `${r.via}.` : `O site ainda não tem as regras de ${PAISES[r.pais]}. Consulte o consulado.`}{r.obstaculo && ` Atenção: ${r.obstaculo}`}</p>
       <p className="nota">É um indício, não um direito garantido.</p>{r.temRegra && <button onClick={() => cidadania(r.pais, base.id, r.origem.id)}>Ver o que falta para {PAISES[r.pais]}</button>}</div></div>)}
     {novo && <Janela key={novo.alvo.id + novo.laco} titulo={`${LACO[novo.laco]} de ${nomeDe(novo.alvo)}`} fechar={() => setNovo(null)}>
-      <Rapida sugestao={sugestao(novo)} botao="Acrescentar à árvore" dica={novo.laco === 'pai' ? 'O sobrenome é um palpite: corrija se for outro. Deixe em branco o que não souber.' : novo.laco === 'mae' ? 'O sobrenome de solteira aparece na certidão de nascimento dos filhos.' : undefined}
+      <Rapida sugestao={sugestao(novo)} botao="Acrescentar à árvore" dica={novo.laco === 'pai' || novo.laco === 'mae' ? 'Deixe em branco o que não souber.' : undefined}
+        apoio={novo.laco === 'pai' || novo.laco === 'mae' ? usar => <Sugestoes alvo={novo.alvo} laco={novo.laco as 'pai' | 'mae'} pessoas={pessoas} documentos={documentos} usar={usar} lerDocumento={lerDocumento} /> : undefined}
         enviar={x => { guardar(acrescentar(pessoas, mapa.get(novo.alvo.id)!, novo.laco, x), `Incluiu ${nomeDe(x)}`); setNovo(null); }} /></Janela>}
-    {p && <Janela key={p.id} titulo={nomeDe(p)} fechar={() => setAberta('')}><p className="nota">{[parentesco(p, base, pessoas), datas(p, pessoas), p.local].filter(Boolean).join(' · ')}</p>
+    {p && <Janela key={p.id} titulo={nomeDe(p)} fechar={() => { setAberta(''); setErroFoto(''); }}><div className="retrato">{medalha(p)}<div><label className="arquivo">{fotos[p.id] ? 'Trocar foto' : 'Pôr foto'}<input type="file" accept="image/*" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) porFoto(p.id, f); }} /></label>{fotos[p.id] && <button className="link" onClick={() => porFoto(p.id)}>Remover foto</button>}</div></div>{erroFoto && <p role="alert" className="err">{erroFoto}</p>}<p className="nota">{[p.id === base.id ? eu && 'você' : parentesco(p, base, pessoas), datas(p, pessoas), p.local].filter(Boolean).join(' · ')}</p>
       {dicas(dicasDe(p, pessoas), p)}
       <div className="acoes"><button onClick={() => { setAberta(''); ficha(p); }}>Ficha completa</button><button onClick={() => executar('procurar', p)}>Procurar registros</button></div>
       <p>{(['pai', 'mae', 'conjuge', 'filho'] as const).filter(k => (k !== 'pai' && k !== 'mae') || !mapa.has(p[k])).map(k => <button key={k} className="link" disabled={k === 'filho' && !p.sexo} title={k === 'filho' && !p.sexo ? 'Informe antes o sexo na ficha' : undefined} onClick={() => { setAberta(''); setNovo({ alvo: p, laco: k }); }}>+ {LACO[k]}</button>)}
