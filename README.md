@@ -3,11 +3,18 @@
 Busca genealógica em várias fontes, leitura de manuscritos por IA e árvore da família.
 
 ## Como funciona
-- `worker/`: API no Cloudflare Worker. `GET /api/buscar` consulta IBGE (Censo 2022), Wikidata, Internet Archive e Wikipédia ao mesmo tempo. `POST /api/transcrever` e `POST /api/orientar` usam Workers AI.
-- `src/`: página em React. A árvore fica no IndexedDB do navegador e entra e sai em GEDCOM.
-- Login, organizações e equipe usam Firebase e só carregam se `VITE_FIREBASE_API_KEY` existir no build.
+- `worker/conectores/`: um adaptador por fonte. Para acrescentar uma fonte, crie um objeto `Conector` e inclua em `ABERTOS` ou `COM_CHAVE`.
+- `worker/painel.ts`: saúde, ligar e desligar fontes (D1). `worker/ia.ts`: Workers AI para todos; Claude só para quem administra.
+- `src/nomes.ts`, `src/grafias.ts`, `src/vinculo.ts`: comparação de nomes, grafias e cruzamento de registros.
+- `src/familia.ts`, `src/gedcom.ts`, `src/cidadania.ts`: árvore, GEDCOM 5.5.1, 7 e X, e regras de nacionalidade com fonte e data.
+- Inventário das fontes em `AUDITORIA.md`.
 
-Nenhuma fonte da busca exige chave. O endpoint `api/v3/nomes/2022` do IBGE é o que o site oficial Nomes no Brasil usa, mas não achamos documentação pública dele: pode mudar sem aviso.
+## Segredos (nunca no código)
+```
+npx wrangler secret put ADMIN_TOKEN         # senha do painel em Fontes
+npx wrangler secret put ANTHROPIC_API_KEY   # opcional; cobrado por uso pela Anthropic
+```
+`LIMITE_CLAUDE_DIA` e `MODELO_CLAUDE` ficam em `wrangler.jsonc`.
 
 ## Publicar no Cloudflare
 1. Workers & Pages → `geoneologia` → Settings → Build: conecte este repositório.

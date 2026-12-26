@@ -1,75 +1,133 @@
 import { cacheGet, cacheSet } from './cache';
+import type { Citada, Ficha, Natureza, Papel, Registro, Transcricao } from './tipos';
+import { separar } from './nomes';
+import { anoDe, comparar, type Vinculo } from './vinculo';
 
-export type Pessoa = { id: string; nome: string; sobrenome: string; nascimento: string; local: string; obito: string; pai: string; mae: string; notas: string };
-export const pessoaVazia = (): Pessoa => ({ id: crypto.randomUUID(), nome: '', sobrenome: '', nascimento: '', local: '', obito: '', pai: '', mae: '', notas: '' });
+export const DOCUMENTOS = { nascimento: 'nascimento ou batismo', casamento: 'casamento', obito: 'óbito', naturalizacao: 'naturalização', imigracao: 'imigração', outro: 'outro' } as const;
+export type Fonte = { tipo: keyof typeof DOCUMENTOS; texto: string; url: string; natureza: Natureza };
+export type Evento = { data: string; lugar: string; texto: string };
+export type Pessoa = {
+  id: string; nome: string; sobrenome: string; sexo: '' | 'M' | 'F'; nascimento: string; local: string; obito: string; localObito: string; sepultamento: string; casamento: string; profissao: string;
+  nacionalidade: string; naturalizacao: string; pai: string; mae: string; conjuges: string[]; notas: string; viva: '' | 'sim' | 'nao'; eventos: Evento[]; fontes: Fonte[];
+};
+export const pessoaVazia = (): Pessoa => ({ id: crypto.randomUUID(), nome: '', sobrenome: '', sexo: '', nascimento: '', local: '', obito: '', localObito: '', sepultamento: '', casamento: '', profissao: '',
+  nacionalidade: '', naturalizacao: '', pai: '', mae: '', conjuges: [], notas: '', viva: '', eventos: [], fontes: [] });
 export const nomeDe = (p: Pessoa) => `${p.nome} ${p.sobrenome}`.trim() || 'Sem nome';
-export const lerArvore = async () => (await cacheGet<Pessoa[]>('arvore')) ?? [];
-export const gravarArvore = (l: Pessoa[]) => cacheSet('arvore', l);
+
+// Fichas gravadas por versões anteriores ganham os campos novos vazios.
+export const lerArvore = async () => ((await cacheGet<Partial<Pessoa>[]>('arvore')) ?? []).map(p => ({ ...pessoaVazia(), ...p }));
+export type Mudanca = { quando: string; acao: string; antes: Pessoa[] };
+export const lerHistorico = async () => (await cacheGet<Mudanca[]>('historico')) ?? [];
+export async function gravarArvore(l: Pessoa[], acao: string, antes: Pessoa[]) {
+  await cacheSet('arvore', l);
+  const historico = [{ quando: new Date().toISOString(), acao, antes }, ...await lerHistorico()].slice(0, 30);
+  await cacheSet('historico', historico); return historico;
+}
 
 /** Quem não pode ser pai ou mãe de alguém: a própria pessoa e seus descendentes. */
 export function descendentes(id: string, l: Pessoa[], vistos = new Set([id])): Set<string> {
   for (const p of l) if ((p.pai === id || p.mae === id) && !vistos.has(p.id)) { vistos.add(p.id); descendentes(p.id, l, vistos); }
   return vistos;
 }
-
-const MESES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-/** 12/03/1890 vira 12 MAR 1890; o que não é data GEDCOM vai entre parênteses, como manda o padrão. */
-const dataGedcom = (d: string) => {
-  const m = /^(?:(\d{1,2})\/)?(\d{1,2})\/(\d{3,4})$/.exec(d.trim());
-  if (m && MESES[+m[2] - 1]) return `${m[1] ? `${+m[1]} ` : ''}${MESES[+m[2] - 1]} ${m[3]}`;
-  return /^[A-Z0-9 ]+$/.test(d.trim()) ? d.trim() : `(${d.replace(/[\r\n()]+/g, ' ').trim()})`;
-};
-const dataBr = (d: string) => {
-  const m = /^(?:(\d{1,2}) )?([A-Z]{3}) (\d{3,4})$/i.exec(d.trim()); const mes = m ? MESES.indexOf(m[2].toUpperCase()) + 1 : 0;
-  if (m && mes) return [m[1], mes, m[3]].filter(Boolean).map(x => String(x).padStart(2, '0')).join('/');
-  return d.trim().replace(/^\((.*)\)$/, '$1');
-};
-
-export function paraGedcom(l: Pessoa[]): string {
-  const ref = new Map(l.map((p, i) => [p.id, `@I${i + 1}@`]));
-  const familias = new Map<string, Pessoa[]>();
-  for (const p of l) if (ref.has(p.pai) || ref.has(p.mae)) { const k = `${p.pai}|${p.mae}`; familias.set(k, [...(familias.get(k) ?? []), p]); }
-  const linhas = ['0 HEAD', '1 SOUR GeneaBrasil', '1 GEDC', '2 VERS 5.5.1', '2 FORM LINEAGE-LINKED', '1 CHAR UTF-8'];
-  const limpa = (s: string) => s.replace(/[\r\n]+/g, ' ');
-  for (const p of l) {
-    linhas.push(`0 ${ref.get(p.id)} INDI`, `1 NAME ${limpa(p.nome)} /${limpa(p.sobrenome)}/`);
-    if (p.nascimento || p.local) linhas.push('1 BIRT', ...(p.nascimento ? [`2 DATE ${dataGedcom(p.nascimento)}`] : []), ...(p.local ? [`2 PLAC ${limpa(p.local)}`] : []));
-    if (p.obito) linhas.push('1 DEAT', `2 DATE ${dataGedcom(p.obito)}`);
-    if (p.notas) p.notas.split(/\r?\n/).forEach((n, i) => linhas.push(i ? `2 CONT ${n}` : `1 NOTE ${n}`));
-  }
-  [...familias.values()].forEach((filhos, i) => {
-    const { pai, mae } = filhos[0];
-    linhas.push(`0 @F${i + 1}@ FAM`, ...(ref.has(pai) ? [`1 HUSB ${ref.get(pai)}`] : []), ...(ref.has(mae) ? [`1 WIFE ${ref.get(mae)}`] : []), ...filhos.map(f => `1 CHIL ${ref.get(f.id)}`));
-  });
-  return [...linhas, '0 TRLR', ''].join('\n');
+export function ancestrais(id: string, mapa: Map<string, Pessoa>): Map<string, number> {
+  const d = new Map([[id, 0]]), fila = [id];
+  for (let x = fila.shift(); x; x = fila.shift()) { const p = mapa.get(x); for (const g of [p?.pai, p?.mae]) if (g && mapa.has(g) && !d.has(g)) { d.set(g, d.get(x)! + 1); fila.push(g); } }
+  return d;
+}
+/** Linha direta do antepassado (primeiro) até a pessoa (último), seguindo pai e mãe. */
+export function linhaDireta(de: string, ate: string, mapa: Map<string, Pessoa>, vistos = new Set<string>()): Pessoa[] | null {
+  const p = mapa.get(ate); if (!p || vistos.has(ate)) return null;
+  if (de === ate) return [p];
+  vistos.add(ate);
+  for (const g of [p.pai, p.mae]) { const c = g && linhaDireta(de, g, mapa, vistos); if (c) return [...c, p]; }
+  return null;
 }
 
-export function deGedcom(texto: string): Pessoa[] {
-  const pessoas = new Map<string, Pessoa>(); const familias: { HUSB?: string; WIFE?: string; CHIL: string[] }[] = [];
-  let p: Pessoa | null = null; let f: typeof familias[number] | null = null; let nivel1 = '';
-  for (const linha of texto.replace(/^\uFEFF/, '').split(/\r?\n/)) {
-    const m = /^\s*(\d+)\s+(@[^@]+@)?\s*(\S+) ?(.*)$/.exec(linha); if (!m) continue;
-    const [, n, id, tag, v] = m;
-    if (n === '0') {
-      p = null; f = null; nivel1 = '';
-      if (tag === 'INDI' && id) pessoas.set(id, p = pessoaVazia());
-      if (tag === 'FAM') familias.push(f = { CHIL: [] });
-      continue;
+const G = (p: Pessoa, m: string, f: string) => p.sexo === 'M' ? m : p.sexo === 'F' ? f : `${m} ou ${f}`;
+const GRAU = ['', '', '', 'bis', 'tris', 'tetra'];
+/** O que `a` é de `b`, só por relações registradas na árvore. Sobrenome igual não conta. */
+export function parentesco(a: Pessoa, b: Pessoa, l: Pessoa[]): string | null {
+  if (a.id === b.id) return 'a mesma pessoa';
+  const mapa = new Map(l.map(p => [p.id, p])), A = ancestrais(a.id, mapa), B = ancestrais(b.id, mapa);
+  const comum = [...A].filter(([id]) => B.has(id)).map(([id, da]) => [da, B.get(id)!] as const).sort((x, y) => x[0] + x[1] - y[0] - y[1])[0];
+  if (comum) {
+    const [da, db] = comum, longe = (n: number, m: string, f: string) => n <= 5 ? `${GRAU[n]}${G(a, m, f)}` : `${n - 1}º ${G(a, m, f)}`;
+    if (da === 0) return db === 1 ? G(a, 'pai', 'mãe') : longe(db, 'avô', 'avó');
+    if (db === 0) return da === 1 ? G(a, 'filho', 'filha') : longe(da, 'neto', 'neta');
+    if (da === 1 && db === 1) {
+      const igual = (k: 'pai' | 'mae') => a[k] && a[k] === b[k], difere = (k: 'pai' | 'mae') => a[k] && b[k] && a[k] !== b[k];
+      return igual('pai') && igual('mae') ? G(a, 'irmão', 'irmã') : difere('pai') || difere('mae') ? G(a, 'meio-irmão', 'meia-irmã') : `${G(a, 'irmão', 'irmã')} por um dos pais (falta registrar o outro)`;
     }
-    if (n === '1') nivel1 = tag;
-    if (f && n === '1') { if (tag === 'CHIL') f.CHIL.push(v.trim()); else if (tag === 'HUSB' || tag === 'WIFE') f[tag] = v.trim(); }
-    if (!p) continue;
-    // Só o primeiro NAME/data vale: os seguintes são nomes e datas alternativos.
-    if (n === '1' && tag === 'NAME' && !p.nome && !p.sobrenome) { const [a, b = '', c = ''] = v.split('/'); p.nome = `${a.trim()} ${c.trim()}`.trim(); p.sobrenome = b.trim(); }
-    if (n === '1' && tag === 'NOTE') p.notas += (p.notas && '\n') + v;
-    if (n === '2' && nivel1 === 'NOTE' && (tag === 'CONT' || tag === 'CONC')) p.notas += (tag === 'CONT' ? '\n' : '') + v;
-    if (n === '2' && nivel1 === 'BIRT' && tag === 'DATE') p.nascimento ||= dataBr(v);
-    if (n === '2' && nivel1 === 'BIRT' && tag === 'PLAC') p.local ||= v;
-    if (n === '2' && nivel1 === 'DEAT' && tag === 'DATE') p.obito ||= dataBr(v);
+    if (da === 1) return db === 2 ? G(a, 'tio', 'tia') : db === 3 ? G(a, 'tio-avô', 'tia-avó') : `${G(a, 'tio', 'tia')} de ${db - 1}ª geração`;
+    if (db === 1) return da === 2 ? G(a, 'sobrinho', 'sobrinha') : da === 3 ? G(a, 'sobrinho-neto', 'sobrinha-neta') : `${G(a, 'sobrinho', 'sobrinha')} de ${da - 1}ª geração`;
+    return da === db ? `${G(a, 'primo', 'prima')} de ${da - 1}º grau` : `${G(a, 'primo', 'prima')} (${da} e ${db} gerações até o antepassado comum)`;
   }
-  for (const { HUSB, WIFE, CHIL } of familias) for (const c of CHIL) {
-    const filho = pessoas.get(c); if (!filho) continue;
-    filho.pai ||= pessoas.get(HUSB ?? '')?.id ?? ''; filho.mae ||= pessoas.get(WIFE ?? '')?.id ?? '';
-  }
-  return [...pessoas.values()];
+  if (a.conjuges.includes(b.id) || b.conjuges.includes(a.id) || l.some(p => (p.pai === a.id && p.mae === b.id) || (p.pai === b.id && p.mae === a.id))) return 'cônjuge ou companhia';
+  return null;
 }
+
+/** Sem óbito, nascimento há mais de 110 anos nem filhos antigos, a ficha é tratada como de pessoa viva. */
+export function podeEstarViva(p: Pessoa, l: Pessoa[], hoje = new Date().getFullYear()): boolean {
+  if (p.viva) return p.viva === 'sim';
+  if (p.obito || p.sepultamento) return false;
+  const n = anoDe(p.nascimento) ?? Math.min(...l.filter(f => f.pai === p.id || f.mae === p.id).map(f => (anoDe(f.nascimento) ?? Infinity) - 18), (anoDe(p.casamento) ?? Infinity) - 16);
+  return n > hoje - 110 || !Number.isFinite(n);
+}
+/** Cópia para compartilhar: de quem pode estar vivo ficam só os vínculos. */
+export const semVivos = (l: Pessoa[]) => l.map(p => podeEstarViva(p, l) ? { ...pessoaVazia(), id: p.id, nome: 'Pessoa viva', sexo: p.sexo, pai: p.pai, mae: p.mae, conjuges: p.conjuges, viva: 'sim' as const } : p);
+
+export function fichaDe(p: Pessoa, mapa: Map<string, Pessoa>): Ficha {
+  const n = (id?: string) => { const x = id && mapa.get(id); return x ? nomeDe(x) : undefined; };
+  return { nome: nomeDe(p), nascimento: p.nascimento, local: p.local, obito: p.obito, pai: n(p.pai), mae: n(p.mae), conjuge: n(p.conjuges[0]), profissao: p.profissao };
+}
+export type Parecida = { p: Pessoa; v: Vinculo };
+export const parecidas = (f: Ficha, l: Pessoa[]): Parecida[] => { const mapa = new Map(l.map(p => [p.id, p])); return l.map(p => ({ p, v: comparar(f, fichaDe(p, mapa)) })).filter(x => x.v.nivel === 'forte' || x.v.nivel === 'possivel').sort((a, b) => b.v.pontos - a.v.pontos).slice(0, 3); };
+
+const tipoFonte = (t: string): Fonte['tipo'] => /batis|nasc/i.test(t) ? 'nascimento' : /casam|matrim/i.test(t) ? 'casamento' : /[óo]bito|sepult|falec/i.test(t) ? 'obito' : /natural/i.test(t) ? 'naturalizacao' : /passag|imigr|bordo/i.test(t) ? 'imigracao' : 'outro';
+export function deRegistro(r: Registro): Partial<Pessoa> {
+  const f = r.pessoa;
+  return { ...separar(f?.nome ?? r.titulo), nascimento: f?.nascimento ?? '', local: f?.local ?? '', obito: f?.obito ?? '', localObito: f?.localObito ?? '', sepultamento: f?.sepultamento ?? '', casamento: f?.casamento ?? '', profissao: f?.profissao ?? '', nacionalidade: f?.nacionalidade ?? '',
+    notas: [f?.pai && `Pai citado: ${f.pai}`, f?.mae && `Mãe citada: ${f.mae}`, f?.conjuge && `Cônjuge citado: ${f.conjuge}`].filter(Boolean).join('\n'), fontes: [{ tipo: tipoFonte(r.titulo), texto: `${r.titulo}. ${r.instituicao}`, url: r.url, natureza: r.natureza }] };
+}
+
+export type Escolha = { citada: Citada; alvo: string }; // alvo: '' = nova pessoa, ou o id de uma ficha existente
+const FAMILIA: Papel[] = ['principal', 'pai', 'mae', 'conjuge', 'avo_paterno', 'avo_paterna', 'avo_materno', 'avo_materna'];
+export const daFamilia = (c: Citada) => FAMILIA.includes(c.papel);
+/** Aplica à árvore só o que a pessoa aprovou. Vínculo já registrado nunca é trocado: vira aviso. */
+export function aplicar(t: Transcricao, escolhas: Escolha[], l: Pessoa[], conferida: boolean): { pessoas: Pessoa[]; avisos: string[] } {
+  const lista = l.map(p => ({ ...p })), avisos: string[] = [], porPapel = new Map<Papel, Pessoa>();
+  const fonte: Fonte = { tipo: tipoFonte(t.tipo), texto: `${t.tipo}: ${t.resumo}`, url: '', natureza: conferida ? 'documental' : 'transcrita' };
+  for (const { citada: c, alvo } of escolhas) {
+    let p = lista.find(x => x.id === alvo); const S: Record<string, Pessoa['sexo']> = { pai: 'M', mae: 'F', avo_paterno: 'M', avo_paterna: 'F', avo_materno: 'M', avo_materna: 'F' };
+    if (!p) { p = { ...pessoaVazia(), ...separar(c.nome) }; lista.push(p); }
+    p.sexo ||= S[c.papel] ?? ''; p.profissao ||= c.profissao; p.nacionalidade ||= c.nacionalidade; p.fontes = [...p.fontes, fonte];
+    if (c.origem && c.papel !== 'principal') p.local ||= c.origem;
+    porPapel.set(c.papel, p);
+  }
+  const P = (k: Papel) => porPapel.get(k), eu = P('principal');
+  const por = (p: Pessoa | undefined, k: 'pai' | 'mae' | 'nascimento' | 'obito' | 'casamento' | 'local', v?: string) => {
+    if (!p || !v || p[k] === v) return;
+    if (p[k]) avisos.push(`${nomeDe(p)}: ${k === 'mae' ? 'mãe' : k} já registrado(a) e mantido(a).`);
+    else if ((k === 'pai' || k === 'mae') && descendentes(p.id, lista).has(v)) avisos.push(`${nomeDe(p)}: vínculo ignorado, criaria um ciclo.`);
+    else p[k] = v;
+  };
+  por(eu, 'pai', P('pai')?.id); por(eu, 'mae', P('mae')?.id);
+  por(P('pai'), 'pai', P('avo_paterno')?.id); por(P('pai'), 'mae', P('avo_paterna')?.id); por(P('mae'), 'pai', P('avo_materno')?.id); por(P('mae'), 'mae', P('avo_materna')?.id);
+  const c = P('conjuge'); if (eu && c && !eu.conjuges.includes(c.id)) { eu.conjuges = [...eu.conjuges, c.id]; if (!c.conjuges.includes(eu.id)) c.conjuges = [...c.conjuges, eu.id]; }
+  const { data, lugar } = t.evento;
+  if (fonte.tipo === 'nascimento') { por(eu, 'nascimento', data); por(eu, 'local', lugar); }
+  if (fonte.tipo === 'casamento') { por(eu, 'casamento', data); por(c, 'casamento', data); }
+  if (fonte.tipo === 'obito') { por(eu, 'obito', data); if (eu && lugar) eu.localObito ||= lugar; }
+  if (fonte.tipo === 'imigracao' && eu) eu.eventos = [...eu.eventos, { data, lugar, texto: t.tipo }];
+  if (fonte.tipo === 'naturalizacao' && eu) eu.naturalizacao ||= data;
+  return { pessoas: lista, avisos };
+}
+
+export type Marco = { ano?: number; data: string; lugar: string; texto: string; p: Pessoa };
+export const marcos = (l: Pessoa[]): Marco[] => l.flatMap(p => [
+  { data: p.nascimento, lugar: p.local, texto: 'nascimento' }, { data: p.casamento, lugar: '', texto: 'casamento' }, { data: p.naturalizacao, lugar: '', texto: 'naturalização' }, ...p.eventos, { data: p.obito, lugar: p.localObito, texto: 'falecimento' }
+].filter(m => m.data || m.lugar).map(m => ({ ...m, ano: anoDe(m.data), p }))).sort((a, b) => (a.ano ?? 9999) - (b.ano ?? 9999));
+
+export type Documento = { id: string; quando: string; imagem: string; t: Transcricao; conferida: boolean; pessoas: string[] };
+export const lerDocumentos = async () => (await cacheGet<Documento[]>('documentos')) ?? [];
+export const gravarDocumentos = (l: Documento[]) => cacheSet('documentos', l);
