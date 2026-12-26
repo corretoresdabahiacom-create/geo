@@ -9,7 +9,7 @@ import { type Fotos, gravarFotos, lerFotos, reduzirFoto } from './fotos';
 import { Icone } from './Icone';
 import { Janela } from './Janela';
 import { palavras, semAcento, separar } from './nomes';
-import { analisarSobrenomes, irmaosDe, partesDoSobrenome, sobrenomesDe } from './sobrenomes';
+import { analisarSobrenomes, irmaosDe, linhagem, partesDoSobrenome, sobrenomesDe } from './sobrenomes';
 import { PAISES, type Pais, type Registro } from './tipos';
 import { anoDe, comparar, NIVEIS as GRAUS } from './vinculo';
 
@@ -76,12 +76,15 @@ function useAchados(pessoas: Pessoa[]) {
   return { de, recusar, agora };
 }
 
+export const PERGUNTA_NOMES = 'De onde vem cada sobrenome desta família, e que sobrenomes devem ter os antepassados que faltam? No Brasil, o sobrenome da mãe vem antes e o do pai por último, e irmãos podiam ser registrados cada um com uma parte diferente do nome da mesma mãe. No resumo, diga o nome provável de quem falta e por quê. Só sugira busca por pessoa falecida, com nome e sobrenome';
 /** O que se manda às IAs sobre a família. De quem pode estar vivo vão só o parentesco e os sobrenomes, sem nome, data nem lugar. */
 export function materialDeNomes(base: Pessoa, pessoas: Pessoa[]) {
   const mapa = new Map(pessoas.map(p => [p.id, p])), linha = [...ancestrais(base.id, mapa).keys()].map(id => mapa.get(id)!), gente = [...new Set([...linha, ...linha.flatMap(p => irmaosDe(p, pessoas))])].filter(p => !semNome(p)).slice(0, 24), n = (id: string) => { const i = gente.findIndex(p => p.id === id); return i < 0 ? '' : `registro ${i + 1}`; };
-  return gente.map(p => { const viva = podeEstarViva(p, pessoas), grau = p.id === base.id ? 'quem pesquisa' : parentesco(p, base, pessoas) ?? 'parente';
+  const ns = (l: Pessoa[]) => l.map(x => n(x.id)).filter(Boolean).join(' e ');
+  return gente.map(p => { const { paterno, materno } = linhagem(p, pessoas); const viva = podeEstarViva(p, pessoas), grau = p.id === base.id ? 'quem pesquisa' : parentesco(p, base, pessoas) ?? 'parente';
     return { titulo: viva ? `Pessoa viva, ${grau}` : `${nomeDe(p)}, ${grau}`, data: viva ? '' : [p.nascimento, p.obito].filter(Boolean).join(' a '), local: viva ? '' : p.local, fonte: 'árvore da pessoa',
-      texto: [`Sobrenomes, na ordem: ${sobrenomesDe(p).join(', ') || 'não informados'}`, n(p.pai) && `pai: ${n(p.pai)}`, n(p.mae) && `mãe: ${n(p.mae)}`, irmaosDe(p, pessoas).map(x => n(x.id)).filter(Boolean).length && `irmãos: ${irmaosDe(p, pessoas).map(x => n(x.id)).filter(Boolean).join(', ')}`].filter(Boolean).join('. ') }; });
+      texto: [`Sobrenomes, na ordem: ${sobrenomesDe(p).join(', ') || 'não informados'}`, n(p.pai) && `pai: ${n(p.pai)}`, n(p.mae) && `mãe: ${n(p.mae)}`, irmaosDe(p, pessoas).map(x => n(x.id)).filter(Boolean).length && `irmãos: ${irmaosDe(p, pessoas).map(x => n(x.id)).filter(Boolean).join(', ')}`,
+        !semNome(mapa.get(p.mae)) || !materno.length ? '' : `mãe ainda não cadastrada. ${paterno.join(' ')} é do lado do pai. ${materno.map(m => `${m.sobrenome} (${ns(m.de)})`).join(' e ')} ${materno.length > 1 ? 'não são do pai e devem vir da mesma mãe' : 'não é do pai e deve vir da mãe'}, que se chamaria algo como "${materno.map(m => m.sobrenome).join(' ')}"`].filter(Boolean).join('. ') }; });
 }
 
 export function Quadro({ documentos, lerDocumento, pessoas, guardar, procurar, eu, souEu, foco, focar, ficha, cidadania }: Props) {
@@ -135,7 +138,7 @@ export function Quadro({ documentos, lerDocumento, pessoas, guardar, procurar, e
       {nomes.length > 0 && <ul className="evidencias">{nomes.map(x => <li key={x.texto} className={x.tipo === 'ligacao' ? 'favor' : 'contra'}>{x.texto}</li>)}</ul>}
       <p>{linha.some(x => irmaosDe(x, pessoas).length) ? '' : 'Tem tios com outro sobrenome? Toque no seu pai ou na sua mãe e em + Irmão ou irmã: a diferença ajuda a descobrir o nome dos avós. '}As IAs também podem analisar a família inteira. De quem pode estar vivo, elas recebem só o parentesco e os sobrenomes.</p>
       <label className="marcar"><input type="checkbox" checked={auto} onChange={e => { setAuto(e.target.checked); cacheSet('iaSozinha', e.target.checked).catch(() => {}); }} /><span>Pedir às IAs sempre que eu mudar a árvore</span></label>
-      <Analise alvo="Explicar de onde vem cada sobrenome desta família no Brasil, por que irmãos têm sobrenomes diferentes, quais registros se ligam entre si e quais os sobrenomes prováveis do pai ou da mãe que faltam. Nas buscas, não procure pessoas vivas" itens={material} pronto={material.length > 1} procurar={procurar} sozinha={auto ? assunto : undefined} /></details>}
+      <Analise alvo={PERGUNTA_NOMES} itens={material} pronto={material.length > 1} procurar={procurar} sozinha={auto ? assunto : undefined} /></details>}
     {novo && <Janela key={novo.alvo.id + novo.laco} titulo={`${LACO[novo.laco]} de ${nomeDe(novo.alvo)}`} fechar={() => setNovo(null)}>
       <Rapida sugestao={sugestao(novo)} botao="Acrescentar à árvore" dica={novo.laco === 'pai' || novo.laco === 'mae' ? 'Deixe em branco o que não souber.' : novo.laco === 'irmao' ? 'Escreva os sobrenomes como estão no registro, mesmo que sejam diferentes: é isso que ajuda a descobrir o nome da mãe.' : undefined}
         apoio={novo.laco === 'pai' || novo.laco === 'mae' ? usar => <Sugestoes alvo={novo.alvo} laco={novo.laco as 'pai' | 'mae'} pessoas={pessoas} documentos={documentos} usar={usar} lerDocumento={lerDocumento} /> : undefined}

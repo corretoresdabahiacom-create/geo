@@ -260,6 +260,6 @@ describe('sobrenomes que mudam entre irmãos', () => {
   });
   it('lê o sobrenome escrito no campo do nome', () => expect(sobrenomesDe(pessoa({ nome: 'Caio Antônio Ferreira', sobrenome: 'Lima' }))).toEqual(['Ferreira', 'Lima']));
   it('não manda às IAs nome, data nem lugar de quem pode estar vivo', () => {
-    let l = base(); l = por(l, 'p', 'mae', { nome: 'Flora', sobrenome: 'Ferreira Ramos', sexo: 'F', nascimento: '1900', local: 'Santos, SP', obito: '1980' }); const t = JSON.stringify(materialDeNomes(eu, l)); expect(t).not.toMatch(/Ana|Caio|Davi|Elza/); expect(t).toMatch(/Flora Ferreira Ramos/); expect(t).toMatch(/Pessoa viva, pai/);
+    let l = base(); l = por(l, 'p', 'mae', { nome: 'Flora', sobrenome: 'Ferreira Ramos', sexo: 'F', nascimento: '1900', local: 'Santos, SP', obito: '1980' }); const t = JSON.stringify(materialDeNomes(eu, l)); expect(t).not.toMatch(/Ana|Caio|Davi|Elza/); expect(t).toMatch(/Flora Ferreira Ramos/); expect(t).toMatch(/Pessoa viva, pai/); expect(materialDeNomes(eu, base())[1].texto).toMatch(/Ferreira \(registro 2\) e Ramos \(registro 3 e registro 4\)/);
   });
 });
