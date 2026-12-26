@@ -18,7 +18,7 @@ export function limpar(s: Saida, p: Pedido): { registros: Registro[]; ocultos: n
 
 export type Medida = { ms: number; erro?: string };
 /** Dispara todas as fontes juntas e entrega cada uma assim que responde. A queda de uma não afeta as outras. */
-export async function buscarEmTodas(p: Pedido, s: Segredos, ajustes: Map<string, { ativa: boolean; prioridade: number }>, livre: (id: string) => Promise<boolean>, entregar: (e: Evento) => void, medir: (id: string, m: Medida) => void) {
+export async function buscarEmTodas(p: Pedido, s: Segredos, ajustes: Map<string, { ativa: boolean; prioridade: number; parada?: boolean }>, livre: (id: string) => Promise<boolean>, entregar: (e: Evento) => void, medir: (id: string, m: Medida) => void) {
   await Promise.all(CONECTORES.map(async c => {
     const ev = (e: Omit<Evento, 'fonte' | 'nome'>) => entregar({ fonte: c.id, nome: c.nome, prioridade: ajustes.get(c.id)?.prioridade, ...e });
     if (ajustes.get(c.id)?.ativa === false) return ev({ estado: 'desligada' });
@@ -27,7 +27,8 @@ export async function buscarEmTodas(p: Pedido, s: Segredos, ajustes: Map<string,
     const t = Date.now();
     try {
       if (!(await livre(c.id))) throw new Error('Limite por minuto desta fonte atingido');
-      const saida = await c.buscar(p, s), ms = Date.now() - t;
+      // Fonte parada continua sendo consultada, mas não segura a busca por nove segundos.
+      const saida = await (ajustes.get(c.id)?.parada ? Promise.race([c.buscar(p, s), new Promise<never>((_, nao) => setTimeout(() => nao(new Error('Fonte parada, ainda sem resposta')), 2500))]) : c.buscar(p, s)), ms = Date.now() - t;
       medir(c.id, { ms }); ev({ estado: 'ok', ms, censo: saida.censo, ...limpar(saida, p) });
     } catch (x) { const ms = Date.now() - t; console.error(c.id, (x as Error).message); medir(c.id, { ms, erro: (x as Error).message }); ev({ estado: 'erro', ms }); }
   }));

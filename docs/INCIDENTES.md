@@ -4,7 +4,7 @@ Vale para vazamento, acesso indevido, perda ou alteração de dados. Preencha: r
 
 ## Primeira hora
 1. Anote a hora em que soube. É dela que corre o prazo.
-2. Contenha: `npm run painel` troca senha e segundo fator; em Fontes, encerre as sessões; desligue a fonte afetada; `npx wrangler rollback` volta a versão. Chave exposta: revogue no fornecedor e grave outra com `npx wrangler secret put`.
+2. Contenha: `npm run painel` troca senha e segundo fator; em Fontes, encerre as sessões; desligue a fonte afetada; `npx wrangler rollback` volta a versão. Chave de IA exposta: revogue no fornecedor e cadastre outra em Configurações. Se o `COFRE` vazou, revogue todas, troque com `npx wrangler secret put COFRE` e cadastre de novo.
 3. Preserve: exporte a auditoria antes de mexer (`npx wrangler d1 export geneabrasil --remote --output=incidente.sql`) e guarde telas e horários.
 
 ## Gravidade

@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Analise } from './Analise';
 import type { Procurar } from './App';
-import { ancestrais, linhaDireta, nomeDe, type Pessoa } from './familia';
+import { ancestrais, DOCUMENTOS, linhaDireta, nomeDe, type Pessoa, podeEstarViva } from './familia';
 import { equivalentes } from './nomes';
 import { ESTADOS_PROVA, type EstadoProva, estrangeiro, provar } from './prova';
 
@@ -18,6 +19,8 @@ export function Ligacao({ pessoas, pessoa, procurar }: { pessoas: Pessoa[]; pess
   if (!acima.length) return <p>Ligue {nomeDe(pessoa)} ao pai ou à mãe para montar a prova da ligação. Em Ler documento, a leitura de um batismo ou casamento propõe esses vínculos.</p>;
   const de = acima.some(([id]) => id === origem) ? origem : (acima.find(([id]) => estrangeiro(mapa.get(id)!)) ?? acima[0])[0], linha = linhaDireta(de, pessoa.id, mapa)!, c = provar(linha), ok = c.elos.filter(e => e.estado === 'conferido').length;
   const outros = equivalentes(linha[0].nome);
+  // Quem pode estar vivo não vai às IAs, nem o nome.
+  const mortos = linha.filter(p => !podeEstarViva(p, pessoas)), itens = mortos.flatMap(p => p.fontes.map(f => ({ titulo: `${nomeDe(p)}: ${DOCUMENTOS[f.tipo]}`, data: f.data, local: f.lugar, texto: [f.texto, ...Object.entries({ nome: f.ficha.nome, pai: f.ficha.pai, mãe: f.ficha.mae, cônjuge: f.ficha.conjuge, nascimento: f.ficha.nascimento, origem: f.ficha.local }).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join('; ') })));
   return (<>
     <div className="filtros"><label>Antepassado<select value={de} onChange={e => setOrigem(e.target.value)}>{acima.map(([id, n]) => <option key={id} value={id}>{nomeDe(mapa.get(id)!)} ({n} {n > 1 ? 'gerações' : 'geração'})</option>)}</select></label></div>
     <h3>{linha.map(nomeDe).join(' → ')}</h3>
@@ -27,6 +30,8 @@ export function Ligacao({ pessoas, pessoa, procurar }: { pessoas: Pessoa[]; pess
       {e.proximo && <p>{e.proximo.texto} {e.estado !== 'transcrito' && <button className="link" onClick={() => procurar(e.proximo!.busca.consulta, e.proximo!.busca.tipo)}>Procurar agora</button>}</p>}</li>)}</ol>
     {outros.length > 0 && <p className="nota">No exterior e nos navios, {linha[0].nome.split(' ')[0]} pode aparecer como {outros.slice(0, 6).map(n => n[0].toUpperCase() + n.slice(1)).join(', ')}.</p>}
     <p className="nota">Achou um registro em site que não permite consulta automática? Baixe ou fotografe a página e use Ler documento: ao aprovar, ele entra nesta cadeia.</p>
+    {itens.length > 0 && <><h3>Análise das IAs</h3><p>Elas procuram contradições entre os documentos e o que ainda falta. Pessoas que podem estar vivas não são enviadas.</p>
+      <Analise key={linha.map(p => p.id).join()} alvo={`Provar por documentos a linha ${mortos.map(nomeDe).join(' → ')}`} itens={itens} procurar={procurar} pronto /></>}
     <div className="acoes"><button onClick={() => print()}>Imprimir ou salvar em PDF</button></div>
   </>);
 }

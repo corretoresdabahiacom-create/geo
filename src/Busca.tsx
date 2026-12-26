@@ -1,5 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { api, fluxo } from './api';
+import { Analise } from './Analise';
+import type { Procurar } from './App';
 import { cacheGet, cacheSet } from './cache';
 import { ACERVOS } from './acervos';
 import { deRegistro, nomeDe, parecidas, type Pessoa } from './familia';
@@ -52,7 +54,7 @@ function Item({ r, v, pessoas, anotar, juntar }: Avaliado & Acoes) {
 }
 const Pares = ({ l }: { l: Par[] }) => <ul>{l.map((x, i) => <li key={i}><a href={x.a.url} target="_blank" rel="noreferrer">{x.a.titulo}</a> ({x.a.instituicao}) e <a href={x.b.url} target="_blank" rel="noreferrer">{x.b.titulo}</a> ({x.b.instituicao})<Evidencias v={x.v} /></li>)}</ul>;
 
-export function Busca({ inicial, tipoInicial, anotar, juntar, pessoas }: { inicial: Consulta; tipoInicial: Tipo | '' } & Acoes) {
+export function Busca({ inicial, tipoInicial, anotar, juntar, pessoas, procurar }: { inicial: Consulta; tipoInicial: Tipo | ''; procurar: Procurar } & Acoes) {
   const [c, setC] = useState(inicial), [feita, setFeita] = useState<Consulta | null>(null);
   const [eventos, setEventos] = useState<Evento[]>([]), [estado, setEstado] = useState<'' | 'buscando' | 'orientando'>(''), [erro, setErro] = useState(''), [plano, setPlano] = useState('');
   const [tipo, setTipo] = useState<Tipo | ''>(tipoInicial), [pais, setPais] = useState<Pais | ''>(''), [fonte, setFonte] = useState(''), [nivel, setNivel] = useState<Nivel | ''>('');
@@ -61,7 +63,7 @@ export function Busca({ inicial, tipoInicial, anotar, juntar, pessoas }: { inici
 
   async function buscar(q: Consulta) {
     const minha = ++vez.current; setC(q); setFeita(q); setEventos([]); setErro(''); setPlano(''); setFonte(''); setEstado('buscando');
-    try { await fluxo(`buscar?${new URLSearchParams(q)}`, e => { if (minha === vez.current) setEventos(l => [...l, e]); }); }
+    try { await fluxo<Evento>(`buscar?${new URLSearchParams(q)}`, e => { if (minha === vez.current) setEventos(l => [...l, e]); }); }
     catch (e) { if (minha === vez.current) setErro((e as Error).message); }
     if (minha === vez.current) setEstado('');
   }
@@ -83,6 +85,7 @@ export function Busca({ inicial, tipoInicial, anotar, juntar, pessoas }: { inici
   function salvar() { if (!feita) return; const l = [{ consulta: feita, quando: new Date().toISOString(), total: itens.length }, ...salvas.filter(s => JSON.stringify(s.consulta) !== JSON.stringify(feita))].slice(0, 50); setSalvas(l); cacheSet('investigacoes', l).catch(() => setErro('Este navegador não permite guardar a investigação.')); }
   function esquecer(s: Salva) { const l = salvas.filter(x => x !== s); setSalvas(l); cacheSet('investigacoes', l).catch(() => {}); }
   function pesar(k: keyof Pesos, v: number) { const p = { ...pesos, [k]: v }; setPesos(p); cacheSet('pesos', p).catch(() => {}); }
+  const alvo = feita && [`${feita.nome} ${feita.sobrenome}`.trim(), feita.lugar && `natural de ${feita.lugar}`, feita.pais && `país: ${PAISES[feita.pais as Pais]}`, (feita.de || feita.ate) && `nascimento entre ${feita.de || '?'} e ${feita.ate || '?'}`, feita.pai && `pai: ${feita.pai}`, feita.mae && `mãe: ${feita.mae}`, feita.conjuge && `cônjuge: ${feita.conjuge}`, feita.casamento && `casamento: ${feita.casamento}`, feita.obito && `falecimento: ${feita.obito}`].filter(Boolean).join('; ');
   async function orientar() {
     if (!feita) return; const minha = vez.current; setEstado('orientando'); setErro('');
     const locais = censo.filter(x => x.tipo === 'sobrenome').flatMap(x => x.municipios.slice(0, 3).map(m => `${m.nome}/${m.uf}`)).join(', ');
@@ -134,6 +137,8 @@ export function Busca({ inicial, tipoInicial, anotar, juntar, pessoas }: { inici
       {censo.length > 0 && !tipo && <Assento margem="Censo de 2022">{censo.map(x => <Recenseado key={x.tipo + x.nome} c={x} />)}</Assento>}
       <Assento margem="Achados">{visiveis.length ? <ul className="achados">{visiveis.map(x => <Item key={x.r.fonte + x.r.url} {...x} pessoas={pessoas} anotar={anotar} juntar={juntar} />)}</ul>
         : <p>{estado === 'buscando' ? 'Aguardando as fontes…' : 'Nada com estes filtros. Tente outra grafia, menos campos ou os acervos abaixo.'}</p>}</Assento>
+      <Assento margem="Análise das IAs"><p>As IAs leem os achados acima, dizem quais podem ser de quem você procura e sugerem as próximas buscas.</p>
+        <Analise key={JSON.stringify(feita)} alvo={alvo!} pronto={estado !== 'buscando'} procurar={procurar} itens={visiveis.slice(0, 25).map(({ r }) => ({ titulo: r.titulo, data: r.data, local: r.local, texto: [r.resumo, fatos(r.pessoa)].filter(Boolean).join('. '), fonte: r.instituicao, url: r.url }))} /></Assento>
       <Assento margem="Outros acervos"><p>Estes não permitem consulta automática. Abrem em outra aba.</p>
         <ul>{acervos.map(a => <li key={a.nome}><a href={typeof a.url === 'string' ? a.url : a.url(feita)} target="_blank" rel="noreferrer">{a.nome}</a>{typeof a.url !== 'string' && ' (já preenchido)'}{a.acesso && a.acesso !== 'livre' && ` (${a.acesso})`}<p>{a.nota}</p></li>)}</ul></Assento>
       <Assento margem="Próximos passos">{plano ? <><p className="escrito">{plano}</p><p className="nota">{NATUREZAS.hipotese}.</p></> : <><p>A IA sugere onde procurar a partir do que você preencheu.</p>

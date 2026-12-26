@@ -4,7 +4,7 @@ import type { Segredos } from './conectores/base';
 
 type Consulta1 = { bind(...v: unknown[]): Consulta1; all<T>(): Promise<{ results: T[] }>; first<T>(): Promise<T | null>; run(): Promise<unknown> };
 export type D1 = { prepare(sql: string): Consulta1; batch(l: Consulta1[]): Promise<unknown> };
-const hoje = () => new Date().toISOString().slice(0, 10);
+export const hoje = () => new Date().toISOString().slice(0, 10);
 
 export const anotarUso = (db: D1, fonte: string, m: Medida & { entrada?: number; saida?: number }, chamadas = 1) => db.prepare(
   `INSERT INTO uso (fonte, dia, chamadas, erros, ms, entrada, saida, ultimo_ok, ultimo_erro, mensagem) VALUES (?1, ?2, ?10, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
@@ -13,8 +13,8 @@ export const anotarUso = (db: D1, fonte: string, m: Medida & { entrada?: number;
 ).bind(fonte, hoje(), m.erro ? 1 : 0, m.ms, m.entrada ?? 0, m.saida ?? 0, m.erro ? null : new Date().toISOString(), m.erro ? new Date().toISOString() : null, m.erro?.slice(0, 200) ?? null, chamadas);
 
 export async function lerAjustes(db: D1) {
-  const { results } = await db.prepare('SELECT fonte, ativa, prioridade FROM ajuste').all<{ fonte: string; ativa: number; prioridade: number }>();
-  return new Map(results.map(r => [r.fonte, { ativa: r.ativa === 1, prioridade: r.prioridade }]));
+  const { results } = await db.prepare("SELECT fonte, MIN(ativa) ativa, SUM(prioridade) prioridade, MAX(parada) parada FROM (SELECT fonte, ativa, prioridade, 0 parada FROM ajuste UNION ALL SELECT fonte, 1, 0, 1 FROM vigia WHERE falhas >= 3) GROUP BY fonte").all<{ fonte: string; ativa: number; prioridade: number; parada: number }>();
+  return new Map(results.map(r => [r.fonte, { ativa: r.ativa === 1, prioridade: r.prioridade, parada: r.parada === 1 }]));
 }
 /** Conta a chamada antes de fazê-la, em uma operação só: pedidos simultâneos não passam do teto do dia. */
 export const reservar = async (db: D1, fonte: string, teto: number) => teto > 0 && !!await db.prepare(
@@ -22,7 +22,6 @@ export const reservar = async (db: D1, fonte: string, teto: number) => teto > 0 
 
 const IA: Pick<EstadoFonte, 'id' | 'nome' | 'instituicao' | 'dados' | 'limite' | 'docs' | 'segredo'>[] = [
   { id: 'workersai', nome: 'IA gratuita', instituicao: 'Cloudflare Workers AI', dados: 'Leitura de documentos e orientação, para todos os visitantes', limite: 'Teto diário em LIMITE_IA_DIA', docs: 'https://developers.cloudflare.com/workers-ai/platform/pricing/' },
-  { id: 'claude', nome: 'Claude', instituicao: 'Anthropic', dados: 'Leitura de documentos e orientação, só para quem administra', limite: 'Teto diário em LIMITE_CLAUDE_DIA', docs: 'https://platform.claude.com/docs', segredo: 'ANTHROPIC_API_KEY' }
 ];
 /** Saúde medida em chamadas reais dos últimos 7 dias. Ter chave cadastrada não conta como funcionar. */
 export async function estadoDasFontes(db: D1, s: Segredos, admin: boolean): Promise<EstadoFonte[]> {

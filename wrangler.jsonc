@@ -6,7 +6,8 @@
   "ai": { "binding": "AI" },
   "d1_databases": [{ "binding": "DB", "database_name": "geneabrasil", "database_id": "9027105a-60be-4ac8-9686-46b2eb9c5ee6", "migrations_dir": "migrations" }],
   "preview_urls": false,
-  "vars": { "LIMITE_IA_DIA": "400", "LIMITE_CLAUDE_DIA": "50", "MODELO_CLAUDE": "claude-haiku-5-5" },
+  "triggers": { "crons": ["17 */6 * * *"] },
+  "vars": { "LIMITE_IA_DIA": "400" },
   "ratelimits": [
     { "name": "LIMITE_BUSCA", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } },
     { "name": "LIMITE_IA", "namespace_id": "7302", "simple": { "limit": 5, "period": 60 } },

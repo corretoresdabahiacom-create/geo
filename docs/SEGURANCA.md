@@ -16,6 +16,7 @@ APROVADO só quando houve teste executado.
 | APIs | APROVADO | `tests/unit/ataques.test.ts` e 440 pedidos hostis simultâneos no servidor local | |
 | Cabeçalhos HTTP | APROVADO | `public/_headers`, sem violação de CSP no navegador | |
 | Segredos | APROVADO | Histórico do Git verificado; a única chave é a web do Firebase, pública por natureza | |
+| Cofre das chaves de IA | APROVADO em teste local | AES-GCM com o nome da IA autenticado, chave nunca devolvida à tela, erro do fornecedor nunca repassado (`tests/unit/ias.test.ts`) | Nenhuma chave verdadeira foi usada nos testes |
 | Auditoria do painel | APROVADO | Gatilhos impedem editar ou apagar antes de 180 dias; IP pseudonimizado | Quem administra a conta Cloudflare ainda pode alterar o banco |
 | Exclusão de conta | APROVADO no emulador | `tests/conta.rules.test.ts`: nada resta no banco nem no login | |
 | LGPD | PARCIAL | `docs/LGPD.md`, política, pedidos com protocolo | Identificar o responsável; validação jurídica |
@@ -47,10 +48,13 @@ APROVADO só quando houve teste executado.
 - Muitos IPs diferentes ainda podem esgotar a cota gratuita da IA no dia. O teto evita custo, não a indisponibilidade.
 - Páginas e documentos sem data de nascimento podem citar pessoa viva.
 - O bloqueio de força bruta das contas é o do Firebase.
+- Quem tiver acesso à conta Cloudflare pode publicar código que abra o cofre das IAs. Crie chaves só para este site, com teto de gasto no fornecedor.
+- Um documento pode trazer texto que tenta dar ordens à IA. As respostas são só texto mostrado como hipótese, registros inexistentes são descartados e nada é gravado sem a pessoa.
 - Não houve teste de invasão por terceiro independente.
 
 ## Manutenção
 - A cada push: testes, CodeQL e auditoria de pacotes (`.github/workflows/seguranca.yml`). Dependabot semanal.
+- A cada 6 horas o servidor confere as fontes (`worker/vigia.ts`). A varredura trimestral segue `docs/VARREDURA.md`.
 - Todo mês: ver sessões, auditoria e pedidos em Fontes. Trimestral: `npm run painel` para trocar o acesso, rever membros do GitHub, Cloudflare e Firebase. Anual: teste externo.
 - Indicadores: tentativas de entrada sem sucesso, dias com teto de IA atingido, pedidos de titular fora do prazo, pacotes com falha alta.
-- Voltar atrás: `npx wrangler rollback`. A migração 0002 só cria tabelas novas; para desfazer, apague `sessao`, `codigo_usado`, `auditoria` e `pedido_titular`.
+- Voltar atrás: `npx wrangler rollback`. A migração 0002 só cria tabelas novas; para desfazer, apague `sessao`, `codigo_usado`, `auditoria` e `pedido_titular`. A 0003 também: `ia`, `vigia` e `mudanca`.

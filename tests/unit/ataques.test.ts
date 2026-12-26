@@ -10,7 +10,7 @@ import { bancoReal } from './d1';
 
 const SITE = 'https://geneabrasil.test', B32 = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', livre = { limit: async () => ({ success: true }) };
 const codigo = (t = Date.now()) => { const m = Buffer.alloc(8); m.writeUInt32BE(Math.floor(t / 30000), 4); const h = createHmac('sha1', '12345678901234567890').update(m).digest(), i = h[19] & 15; return String((h.readUInt32BE(i) & 0x7fffffff) % 1e6).padStart(6, '0'); };
-const env = (x: Partial<Env> = {}) => ({ AI: { run: vi.fn(async () => ({ response: 'ok' })) }, DB: bancoReal(), LIMITE_BUSCA: livre, LIMITE_IA: livre, LIMITE_FONTE: livre, LIMITE_ADMIN: livre, LIMITE_IA_DIA: '400', LIMITE_CLAUDE_DIA: '50', ADMIN_TOKEN: 'senha-de-teste', ADMIN_TOTP: B32, ...x }) as Env & { DB: ReturnType<typeof bancoReal> };
+const env = (x: Partial<Env> = {}) => ({ AI: { run: vi.fn(async () => ({ response: 'ok' })) }, DB: bancoReal(), LIMITE_BUSCA: livre, LIMITE_IA: livre, LIMITE_FONTE: livre, LIMITE_ADMIN: livre, LIMITE_IA_DIA: '400', ADMIN_TOKEN: 'senha-de-teste', ADMIN_TOTP: B32, ...x }) as Env & { DB: ReturnType<typeof bancoReal> };
 const ctx = { waitUntil: (p: Promise<unknown>) => { p.catch(() => {}); } };
 const req = (rota: string, e: Env, corpo?: unknown, headers: Record<string, string> = {}, cru?: string) => worker.fetch(new Request(`${SITE}/api/${rota}`, { headers: { 'CF-Connecting-IP': '203.0.113.7', ...(corpo !== undefined || cru ? { 'Content-Type': 'application/json' } : {}), ...headers }, ...(corpo !== undefined || cru ? { method: 'POST', body: cru ?? JSON.stringify(corpo) } : {}) }), e, ctx);
 const entrar = async (e: Env, c = codigo()) => { const r = await req('entrar', e, { senha: 'senha-de-teste', codigo: c }); return { r, cookie: (r.headers.get('Set-Cookie') ?? '').split(';')[0] }; };
@@ -62,14 +62,10 @@ describe('API sob ataque', () => {
     const e = env({ LIMITE_IA_DIA: '10' }), r = await Promise.all(Array.from({ length: 80 }, () => req('orientar', e, { pergunta: 'Por onde começo?' })));
     expect(r.filter(x => x.status === 200)).toHaveLength(10); expect(e.AI.run).toHaveBeenCalledTimes(10);
   });
-  it('Claude: teto diário, e nunca para visitante', async () => {
-    const f = vi.fn(async () => Response.json({ content: [{ type: 'text', text: 'ok' }] })); vi.stubGlobal('fetch', f); const e = env({ ANTHROPIC_API_KEY: 'k', LIMITE_CLAUDE_DIA: '3' }), { cookie } = await entrar(e);
-    await req('orientar', e, { pergunta: 'oi' }); expect(f).not.toHaveBeenCalled(); await Promise.all(Array.from({ length: 20 }, () => req('orientar', e, { pergunta: 'oi' }, { Cookie: cookie }))); expect(f).toHaveBeenCalledTimes(3);
-  });
   it('entradas hostis são recusadas sem derrubar nem vazar detalhe', async () => {
     const e = env(), mal = ["'; DROP TABLE uso; --", '<script>alert(1)</script>', '../../etc/passwd', '${7*7}', '\u0000', '__proto__', 'x'.repeat(100000)];
     vi.stubGlobal('fetch', async () => new Response('', { status: 404 }));
-    for (const m of mal) for (const [rota, c] of [[`buscar?sobrenome=${encodeURIComponent(m)}`], [`lugar?nome=${encodeURIComponent(m)}`], ['transcrever', { imagem: m }], ['titular', { tipo: m, contato: m, mensagem: m }], ['entrar', { senha: m, codigo: m }], ['admin', { acao: m }]] as [string, unknown?][]) { const r = await req(rota, e, c, { 'CF-Connecting-IP': `192.0.2.${mal.indexOf(m)}` }), t = await r.text(); expect(r.status).toBeLessThan(500); expect(t).not.toMatch(/SQLITE|at .*\.ts|stack/i); }
+    for (const m of mal) for (const [rota, c] of [[`buscar?sobrenome=${encodeURIComponent(m)}`], [`lugar?nome=${encodeURIComponent(m)}`], ['transcrever', { imagem: m }], ['titular', { tipo: m, contato: m, mensagem: m }], ['entrar', { senha: m, codigo: m }], ['admin', { acao: m }], ['analisar', { alvo: m, itens: [{ titulo: m }] }]] as [string, unknown?][]) { const r = await req(rota, e, c, { 'CF-Connecting-IP': `192.0.2.${mal.indexOf(m)}` }), t = await r.text(); expect(r.status).toBeLessThan(500); expect(t).not.toMatch(/SQLITE|at .*\.ts|stack/i); }
     for (const cru of ['{', 'null', '[]', '"x"', '{"__proto__":{"admin":true}}']) expect((await req('entrar', e, undefined, {}, cru)).status).toBeLessThan(500);
     expect(e.DB.sql.prepare('SELECT COUNT(*) n FROM uso').get().n).toBeGreaterThanOrEqual(0); expect(({} as any).admin).toBeUndefined();
   });

@@ -1,6 +1,6 @@
 import type { Censo, Consulta, Ficha, Natureza, Pais, Registro } from '../../src/tipos';
 
-export type Segredos = Partial<Record<'EUROPEANA_KEY' | 'DPLA_KEY' | 'NARA_KEY' | 'FAMILYSEARCH_KEY' | 'ANTHROPIC_API_KEY' | 'ADMIN_TOKEN' | 'ADMIN_TOTP', string>>;
+export type Segredos = Partial<Record<'EUROPEANA_KEY' | 'DPLA_KEY' | 'NARA_KEY' | 'FAMILYSEARCH_KEY' | 'ADMIN_TOKEN' | 'ADMIN_TOTP' | 'COFRE', string>>;
 /** `sobrenomes` inclui o digitado e, se a pessoa pediu, outras grafias. */
 export type Pedido = Consulta & { sobrenomes: string[]; ip: string };
 export type Saida = { registros?: Registro[]; censo?: Censo[] };
@@ -13,10 +13,14 @@ export type Conector = {
 export class ErroFonte extends Error { constructor(public status: number, m: string) { super(m); } }
 const UA = 'GeneaBrasilAI/2.0 (https://geoneologia.corretoresdabahia-com.workers.dev)';
 
+// shortcut: vale para o processo inteiro; uma busca de visitante no mesmo instante também sai sem cache, o que não a prejudica.
+let semCache = 0;
+/** Faz as consultas de `f` direto na fonte. A vigia e o teste do painel precisam da resposta de agora, não da de ontem. */
+export async function fresco<T>(f: () => Promise<T>): Promise<T> { semCache++; try { return await f(); } finally { semCache--; } }
 /** Busca JSON com cache de um dia, prazo curto e uma nova tentativa quando a falha é do servidor. */
 export async function json(url: string, init: RequestInit = {}, prazo = 9000): Promise<any> {
   const pedir = () => fetch(url, { ...init, headers: { 'User-Agent': UA, Accept: 'application/json', ...init.headers }, signal: AbortSignal.timeout(prazo),
-    ...(init.method ? {} : { cf: { cacheTtlByStatus: { '200-299': 86400, '404': 3600, '500-599': 0 }, cacheEverything: true } }) } as RequestInit);
+    ...(init.method || semCache ? {} : { cf: { cacheTtlByStatus: { '200-299': 86400, '404': 3600, '500-599': 0 }, cacheEverything: true } }) } as RequestInit);
   let r = await pedir();
   if (r.status >= 500) { await r.body?.cancel(); r = await pedir(); }
   if (r.status === 404) return null;

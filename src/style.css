@@ -1,9 +1,32 @@
 @font-face{font-family:Fondamento;src:url(/fontes/fondamento.woff2);font-display:swap}
 @font-face{font-family:Fell;src:url(/fontes/fell.woff2);font-display:swap}
 @font-face{font-family:Fell;font-style:italic;src:url(/fontes/fell-italico.woff2);font-display:swap}
-:root{--tinta:#2b1a0e;--desbotada:#573a20;--lacre:#7c1f17;--linha:#8a653d;--mao:Fondamento,cursive;color-scheme:light}
+:root{--mao:Fondamento,cursive;--corpo:Fell,Georgia,serif;font-size:100%}
+@font-face{font-family:Elite;src:url(/fontes/special-elite.woff2);font-display:swap}
+@font-face{font-family:Young;src:url(/fontes/young-serif.woff2);font-display:swap}
+@font-face{font-family:Alegreya;src:url(/fontes/alegreya-sans.woff2);font-display:swap}
+@font-face{font-family:Alegreya;font-style:italic;src:url(/fontes/alegreya-sans-italico.woff2);font-display:swap}
+@font-face{font-family:Alegreya;font-weight:700;src:url(/fontes/alegreya-sans-forte.woff2);font-display:swap}
+@font-face{font-family:Atkinson;src:url(/fontes/atkinson.woff2);font-display:swap}
+@font-face{font-family:Atkinson;font-style:italic;src:url(/fontes/atkinson-italico.woff2);font-display:swap}
+@font-face{font-family:Atkinson;font-weight:700;src:url(/fontes/atkinson-forte.woff2);font-display:swap}
+
+/* Cada estilo define só estas cores e fontes. O atributo também serve às amostras em Configurações. */
+[data-estilo=pergaminho]{--mao:Fondamento,cursive;--corpo:Fell,Georgia,serif}
+[data-estilo=pergaminho],[data-estilo=pergaminho][data-modo=claro]{--tinta:#2b1a0e;--desbotada:#573a20;--lacre:#7c1f17;--linha:#8a653d;--mesa:#2a1b10;--mesa2:#4a321e;--papel:#e3cf9f;--campo:#fff3;--botao:#2b1a0e;--nobotao:#f1e2c0;--escrita:#1c2447;--opcao:#ead9b4;--dica:#6b4a2b;--bom:#2f4a1e;--medio:#6b4306;--ruim:#8c1a10;--terra:#b8945a66;--mar:#d9c08c66;--moldura:#f3e6c8}
+[data-estilo=pergaminho][data-modo=escuro]{--tinta:#efdfbb;--desbotada:#d0b488;--lacre:#f2a78f;--linha:#8f6e47;--mesa:#0f0905;--mesa2:#24160c;--papel:#33241a;--campo:#0004;--botao:#e6d1a2;--nobotao:#2a1a0d;--escrita:#d3dcff;--opcao:#2b1c10;--dica:#bfa074;--bom:#aed492;--medio:#ebc176;--ruim:#ffa595;--terra:#7a5a3680;--mar:#00000033;--moldura:#5a4027}
+[data-estilo=cartorio]{--mao:Elite,"Courier New",monospace;--corpo:Alegreya,"Segoe UI",sans-serif}
+[data-estilo=cartorio][data-modo=claro]{--tinta:#1f2a30;--desbotada:#47565c;--lacre:#a3232b;--linha:#8fa3a0;--mesa:#5d6f69;--mesa2:#74877f;--papel:#edf1e6;--campo:#ffffff99;--botao:#29444d;--nobotao:#f4f7ee;--escrita:#23307a;--opcao:#f7faf1;--dica:#5a686b;--bom:#28602f;--medio:#7a4a00;--ruim:#a3232b;--terra:#8fa3a066;--mar:#dfe8e0;--moldura:#fff}
+[data-estilo=cartorio][data-modo=escuro]{--tinta:#dbe4f5;--desbotada:#aebbd6;--lacre:#ff9c9c;--linha:#4e6190;--mesa:#0a0f20;--mesa2:#111a35;--papel:#18223f;--campo:#0b122a99;--botao:#c6d4f5;--nobotao:#131c36;--escrita:#ffe9a8;--opcao:#18223f;--dica:#9caacb;--bom:#9fdca6;--medio:#f3c873;--ruim:#ffa3a3;--terra:#4e619080;--mar:#0f1830;--moldura:#33436e}
+[data-estilo=azulejo]{--mao:Young,Georgia,serif;--corpo:Alegreya,"Segoe UI",sans-serif}
+[data-estilo=azulejo][data-modo=claro]{--tinta:#14264d;--desbotada:#41557f;--lacre:#1d4a9e;--linha:#93add4;--mesa:#c9d8ec;--mesa2:#dfe9f5;--papel:#fafcff;--campo:#eaf1fa;--botao:#1d4a9e;--nobotao:#fff;--escrita:#14264d;--opcao:#fff;--dica:#53678f;--bom:#1e6442;--medio:#835300;--ruim:#a82a22;--terra:#93add480;--mar:#eaf1fa;--moldura:#dfe9f5}
+[data-estilo=azulejo][data-modo=escuro]{--tinta:#e4edfb;--desbotada:#aebfe0;--lacre:#f0bf57;--linha:#48649b;--mesa:#070f22;--mesa2:#0d1a38;--papel:#122247;--campo:#0b1734;--botao:#f0bf57;--nobotao:#14264d;--escrita:#fff;--opcao:#122247;--dica:#9db0d6;--bom:#93dcb4;--medio:#f3cb78;--ruim:#ffa79d;--terra:#48649b99;--mar:#0b1734;--moldura:#2a4274}
+[data-estilo=leitura]{--mao:Atkinson,Verdana,sans-serif;--corpo:Atkinson,Verdana,sans-serif}
+[data-estilo=leitura][data-modo=claro]{--tinta:#161c19;--desbotada:#444e49;--lacre:#0f5b46;--linha:#8a9690;--mesa:#e4eae6;--mesa2:#e4eae6;--papel:#fff;--campo:#f2f5f3;--botao:#0f5b46;--nobotao:#fff;--escrita:#161c19;--opcao:#fff;--dica:#5a645f;--bom:#17602f;--medio:#7a4b00;--ruim:#a61f1a;--terra:#a9b8b080;--mar:#f2f5f3;--moldura:#e4eae6}
+[data-estilo=leitura][data-modo=escuro]{--tinta:#eef3f0;--desbotada:#bcc8c2;--lacre:#8fe0bf;--linha:#66746d;--mesa:#0d1210;--mesa2:#0d1210;--papel:#1a211e;--campo:#111715;--botao:#8fe0bf;--nobotao:#0d1f18;--escrita:#fff;--opcao:#1a211e;--dica:#a9b6af;--bom:#94dfa6;--medio:#f2c777;--ruim:#ffaba3;--terra:#66746d80;--mar:#111715;--moldura:#39443f}
+[data-modo=claro]{color-scheme:light}[data-modo=escuro]{color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:#2a1b10 radial-gradient(120% 60rem at 50% 0,#4a321e,#2a1b10);color:var(--tinta);font:1.2rem/1.55 Fell,Georgia,serif}
+body{margin:0;background:var(--mesa) radial-gradient(120% 60rem at 50% 0,var(--mesa2),var(--mesa));color:var(--tinta);font:1.2rem/1.55 var(--corpo)}
 [hidden]{display:none!important}
 
 /* Folha: papel.webp é uma moldura rasgada cujo miolo se repete. */
@@ -17,7 +40,7 @@ body{margin:0;background:#2a1b10 radial-gradient(120% 60rem at 50% 0,#4a321e,#2a
  linear-gradient(90deg,#0000 49.7%,#5a381826 50%,#fff2 50.25%,#0000 50.6%)}
 
 h1,h2,h3,nav,button,.arquivo,.termo,.lema{font-family:var(--mao);font-weight:400}
-h1{font-size:clamp(2.6rem,8vw,4.6rem);line-height:1;margin:0;text-shadow:0 0 2px #2b1a0e66}
+h1{font-size:clamp(2.6rem,8vw,4.6rem);line-height:1;margin:0;text-shadow:0 0 2px color-mix(in srgb,var(--tinta) 40%,#0000)}
 h2{font-size:1.9rem;line-height:1.15;margin:0 0 .6rem}h3{font-size:1.4rem;margin:1.2rem 0 .2rem}
 p{margin:.4rem 0}ul,ol{margin:.4rem 0;padding-left:1.2rem}li{margin:.5rem 0}li p{color:var(--desbotada);margin:0}
 a{color:var(--lacre);text-underline-offset:.18em}
@@ -27,10 +50,10 @@ nav button{background:none;color:var(--tinta);border:0;font-size:1.3rem;padding:
 nav button[aria-current]{color:var(--lacre);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.3em}
 nav button:hover{background:none;color:var(--lacre)}
 
-input,select,textarea{font:inherit;font-family:var(--mao);color:var(--tinta);background:#fff3;border:0;border-bottom:1.5px solid var(--linha);border-radius:0;padding:.35rem .5rem;width:100%;min-height:44px}
-textarea{border:1.5px solid var(--linha)}select option{background:#ead9b4}
-::placeholder{color:#6b4a2b;opacity:1}
-button,.arquivo{font-size:1.2rem;min-height:44px;padding:.45rem 1.2rem;border:1.5px solid var(--tinta);border-radius:3px 5px 2px 6px;background:var(--tinta);color:#f1e2c0;cursor:pointer}
+input,select,textarea{font:inherit;font-family:var(--mao);color:var(--tinta);background:var(--campo);border:0;border-bottom:1.5px solid var(--linha);border-radius:0;padding:.35rem .5rem;width:100%;min-height:44px}
+textarea{border:1.5px solid var(--linha)}select option{background:var(--opcao)}
+::placeholder{color:var(--dica);opacity:1}
+button,.arquivo{font-size:1.2rem;min-height:44px;padding:.45rem 1.2rem;border:1.5px solid var(--tinta);border-radius:3px 5px 2px 6px;background:var(--botao);color:var(--nobotao);cursor:pointer}
 button:hover,.arquivo:hover{background:var(--lacre)}button:disabled{opacity:.65;cursor:wait}
 button.link{background:none;border:0;color:var(--lacre);padding:.2rem .8rem .2rem 0;text-decoration:underline;font-size:1.1rem}
 .arquivo{display:inline-flex;align-items:center}.arquivo input{position:absolute;width:1px;height:1px;min-height:0;opacity:0}
@@ -38,28 +61,28 @@ button.link{background:none;border:0;color:var(--lacre);padding:.2rem .8rem .2re
 
 /* O formulário é o próprio termo do livro, com lacunas a preencher. */
 .termo{font-size:clamp(1.35rem,3.4vw,1.75rem);line-height:2.1;display:grid;grid-template-columns:1fr auto;gap:1.5rem;align-items:center}
-.termo input{display:inline-block;width:11.5rem;max-width:100%;padding:0 .4rem;line-height:1.3;color:#1c2447;background:none}
-.termo input.ano{width:4.6rem}.termo input[name=lugar]{width:13.5rem}
+.termo input{display:inline-block;width:11.5rem;max-width:100%;padding:0 .4rem;line-height:1.3;color:var(--escrita);background:none}
+.termo input.ano{width:4.6rem}.termo input[name=lugar]{width:15.5rem}
 .termo .lacre{width:8.2rem;height:8.2rem;padding:0;font-size:1.45rem;border:0;color:#f8dfc9;border-radius:47% 53% 50% 50%/52% 48% 54% 46%;transform:rotate(-7deg);
  background:radial-gradient(circle,#8e261c 0 52%,#5e130d 55%,#96291e 60%,#7c1f17 100%);box-shadow:inset 3px 4px 7px #d9705a80,inset -5px -6px 9px #3a0a06b0,2px 4px 7px #2b1a0e99;text-shadow:0 -1px 1px #3a0a06}
 .termo .lacre:hover{filter:brightness(1.12)}.termo .lacre:active{transform:rotate(-7deg) scale(.96)}
 
 /* Assento com nota à margem, como nos livros paroquiais. */
 .assento{display:grid;grid-template-columns:10rem 1fr;gap:1.8rem;border-top:1px solid var(--linha);padding:1.4rem 0;margin-top:1rem}
-.assento+.assento{margin-top:0}.assento>div{min-width:0;border-left:1px solid #8a653d80;padding-left:1.8rem;overflow-wrap:anywhere}
+.assento+.assento{margin-top:0}.assento>div{min-width:0;border-left:1px solid var(--linha);padding-left:1.8rem;overflow-wrap:anywhere}
 .assento h2{font-size:1.45rem;color:var(--lacre)}.nome{text-transform:capitalize;font-size:1.8rem;margin-top:0}article+article{margin-top:1.6rem}
 .barras{list-style:none;padding:0}.barras li{display:grid;grid-template-columns:13rem 1fr 4rem;gap:.8rem;align-items:center;margin:.15rem 0}
 .barras i{height:.7rem;background:var(--desbotada);border-radius:2px 6px 3px 5px;min-width:3px}.barras b{font-weight:400;text-align:right}
-.grafias{display:flex;flex-wrap:wrap;gap:.5rem}.grafias button{background:none;color:var(--tinta);text-transform:capitalize}.grafias button:hover{background:var(--tinta);color:#f1e2c0}
-.escrito{white-space:pre-wrap}.nota,.muted{color:var(--desbotada);font-style:italic}.err{color:#8c1a10}.aviso{color:var(--lacre);text-align:center}
-.foto{display:block;max-width:100%;max-height:28rem;margin:1rem 0;border:6px solid #f3e6c8;box-shadow:0 3px 9px #2b1a0e80;transform:rotate(-.6deg)}
+.grafias{display:flex;flex-wrap:wrap;gap:.5rem}.grafias button{background:none;color:var(--tinta);text-transform:capitalize}.grafias button:hover{background:var(--botao);color:var(--nobotao)}
+.escrito{white-space:pre-wrap}.nota,.muted{color:var(--desbotada);font-style:italic}.err{color:var(--ruim)}.aviso{color:var(--lacre);text-align:center}
+.foto{display:block;max-width:100%;max-height:28rem;margin:1rem 0;border:6px solid var(--moldura);box-shadow:0 3px 9px #2b1a0e80;transform:rotate(-.6deg)}
 .acoes{display:flex;flex-wrap:wrap;gap:.7rem;margin:1rem 0}
 .card{border:1px solid var(--linha);outline:1px solid var(--linha);outline-offset:3px;padding:1.2rem;margin:1.4rem 3px}
 .card>button,.card input,.card>select{margin:.3rem .5rem .3rem 0}
 .ficha{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));gap:.6rem 1.4rem}.ficha h3,.larga{grid-column:1/-1;margin:0}
 .ramos,.ramos ul{list-style:none;padding:0}.ramos ul{margin-left:1.4rem;border-left:1.5px solid var(--linha);padding-left:1.4rem}
 .ramos li{position:relative}.ramos ul>li::before{content:"";position:absolute;left:-1.4rem;top:1.6rem;width:1.2rem;border-top:1.5px solid var(--linha)}
-.pessoa{display:grid;text-align:left;background:#fff3;color:var(--tinta);border-color:var(--linha)}.pessoa:hover{color:#f1e2c0}.pessoa small{font:italic .95rem Fell,serif;opacity:.85}
+.pessoa{display:grid;text-align:left;background:var(--campo);color:var(--tinta);border-color:var(--linha)}.pessoa:hover{color:var(--nobotao)}.pessoa small{font:italic .95rem var(--corpo);opacity:.85}
 footer{border-top:1px solid var(--linha);margin-top:2.5rem;padding-top:1rem;font-size:1rem;color:var(--desbotada);text-align:center}
 
 @media(max-width:44rem){
@@ -78,19 +101,65 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.5rem
 input[type=checkbox]{width:1.3rem;height:1.3rem;min-height:0;accent-color:var(--lacre);flex:none}input[type=range]{accent-color:var(--lacre);padding:0;border:0}
 .marcar{display:flex;align-items:center;gap:.6rem;min-height:44px}.marcar select{width:auto}
 .selo{font:1rem/1.2 var(--mao);padding:.15rem .6rem;border:1.5px solid currentColor;border-radius:3px 6px 4px 5px;white-space:nowrap}
-.selo.forte{color:#2f4a1e}.selo.possivel{color:#6b4306}.selo.fraca{color:var(--desbotada)}.selo.incompativel{color:#8c1a10}
+.selo.forte{color:var(--bom)}.selo.possivel{color:var(--medio)}.selo.fraca{color:var(--desbotada)}.selo.incompativel{color:var(--ruim)}
 .evidencias,.andamento ul,.achados,.fontes,.proposta,.pontos{list-style:none;padding:0}.evidencias li{margin:.15rem 0;padding-left:1.4rem;position:relative}.evidencias li::before{position:absolute;left:0}
-.evidencias .favor::before{content:"+";color:#2f4a1e}.evidencias .contra::before{content:"−";color:#8c1a10}
-.andamento ul{columns:2;column-gap:2rem}.andamento li{margin:.1rem 0;break-inside:avoid}.andamento .erro{color:#8c1a10}.andamento .sem_chave,.andamento .nao_se_aplica,.andamento .desligada{color:var(--desbotada)}
+.evidencias .favor::before{content:"+";color:var(--bom)}.evidencias .contra::before{content:"−";color:var(--ruim)}
+.andamento ul{columns:2;column-gap:2rem}.andamento li{margin:.1rem 0;break-inside:avoid}.andamento .erro{color:var(--ruim)}.andamento .sem_chave,.andamento .nao_se_aplica,.andamento .desligada{color:var(--desbotada)}
 .achado{display:flex;gap:1rem;border-bottom:1px dotted var(--linha);padding-bottom:.8rem}.achado>div{min-width:0;flex:1}.achado img{width:4.5rem;height:6rem;object-fit:cover;filter:sepia(.5);flex:none}
-.aviso-linha{color:var(--lacre)}.grafias small{display:block;font:italic .85rem Fell,serif;text-transform:none}
+.aviso-linha{color:var(--lacre)}.grafias small{display:block;font:italic .85rem var(--corpo);text-transform:none}
 fieldset{border:1px solid var(--linha);margin:0;min-width:0}.linha{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.3rem 0}.linha input,.linha select{flex:1 1 10rem;width:auto}
 .proposta li{border-bottom:1px dotted var(--linha);padding:.5rem 0}.proposta select{width:auto;max-width:100%}
-.pontos li b{font-family:var(--mao);font-weight:400;display:inline-block;min-width:6.5rem}.pontos .contra b{color:#8c1a10}.pontos .favor b{color:#2f4a1e}.pontos .verificar b{color:#6b4306}
+.pontos li b{font-family:var(--mao);font-weight:400;display:inline-block;min-width:6.5rem}.pontos .contra b{color:var(--ruim)}.pontos .favor b{color:var(--bom)}.pontos .verificar b{color:var(--medio)}
 .tempo{list-style:none;padding:0;border-left:2px solid var(--linha);margin-left:.4rem}.tempo li{display:grid;grid-template-columns:4rem 1fr;gap:.6rem;padding-left:1.2rem;position:relative}.tempo li::before{content:"";position:absolute;left:-.42rem;top:.55rem;width:.7rem;height:.7rem;border-radius:50%;background:var(--desbotada)}
 .cadeia{padding-left:1.6rem}.cadeia>li{border-bottom:1px dotted var(--linha);padding-bottom:.7rem}.cadeia h4{margin:.4rem 0}.linha details{flex:1 1 100%;min-width:0}.linha .ficha input{width:100%}.card.ficha input,.card.ficha select,.card.ficha textarea{margin-right:0}
-.tempo b{font:1.2rem var(--mao)}.tempo .alerta{color:#8c1a10}.tempo .alerta::before{background:var(--lacre)}
-.mapa{width:100%;background:#d9c08c66;border:1px solid var(--linha)}.mapa .terra{fill:#b8945a66;stroke:#6e4a24}.mapa polyline{fill:none;stroke:var(--lacre)}.mapa circle{fill:var(--lacre)}
+.tempo b{font:1.2rem var(--mao)}.tempo .alerta{color:var(--ruim)}.tempo .alerta::before{background:var(--lacre)}
+.mapa{width:100%;background:var(--mar);border:1px solid var(--linha)}.mapa .terra{fill:var(--terra);stroke:var(--linha)}.mapa polyline{fill:none;stroke:var(--lacre)}.mapa circle{fill:var(--lacre)}
 .verbete{break-inside:avoid;border-top:1px dotted var(--linha)}h4{font:1.25rem var(--mao);margin:.8rem 0 .2rem}label{display:block}
 @media(max-width:44rem){.andamento ul{columns:1}}
 @media print{header,footer,.acoes,.filtros,h2,.nota,details{display:none}body{font-size:11pt}.folha{padding:0}.folha::before,.folha::after{display:none}}
+
+/* Configurações */
+.opcoes{border:0;padding:0;margin:1rem 0;display:flex;flex-wrap:wrap;gap:.6rem 1.4rem}.opcoes legend{font-family:var(--mao);font-size:1.2rem}
+.opcao{display:flex;align-items:center;gap:.7rem;flex:1 1 16rem;min-height:44px;cursor:pointer}.opcao small{display:block;color:var(--desbotada)}
+input[type=radio]{width:1.3rem;height:1.3rem;min-height:0;accent-color:var(--lacre);flex:none}
+.amostra{flex:none;width:3.6rem;height:2.8rem;display:grid;place-items:center;font:1.5rem var(--mao);background:var(--papel);color:var(--tinta);border:2px solid var(--linha);border-bottom:.5rem solid var(--lacre)}
+
+/* Pergaminho à luz de vela: a mesma folha, escurecida. */
+[data-estilo=pergaminho][data-modo=escuro] .folha::before{filter:brightness(.24) saturate(.85) drop-shadow(0 10px 18px #000)}
+[data-estilo=pergaminho][data-modo=escuro] .folha::after{opacity:.35}
+
+/* Os outros três não usam a folha rasgada. */
+html:not([data-estilo=pergaminho]) .folha{background:var(--papel);box-shadow:0 8px 28px #0004}
+html:not([data-estilo=pergaminho]) .folha::before,html:not([data-estilo=pergaminho]) .folha::after{display:none}
+html:not([data-estilo=pergaminho]) h1{text-shadow:none}
+html:not([data-estilo=pergaminho]) nav{outline:0}html:not([data-estilo=pergaminho]) .card{outline:0;margin-inline:0}
+html:not([data-estilo=pergaminho]) .foto{transform:none}
+
+/* Cartório: a margem dupla vermelha corre a página toda, como no livro de registro. */
+html[data-estilo=cartorio] .folha{padding-left:clamp(2.4rem,9vw,7rem);background:linear-gradient(90deg,#0000 0 calc(clamp(2.4rem,9vw,7rem) - 1.25rem),var(--lacre) 0 calc(clamp(2.4rem,9vw,7rem) - 1.15rem),#0000 0 calc(clamp(2.4rem,9vw,7rem) - .95rem),var(--lacre) 0 calc(clamp(2.4rem,9vw,7rem) - .85rem),#0000 0) var(--papel)}
+[data-estilo=cartorio] header{text-align:left}[data-estilo=cartorio] h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1.1}
+[data-estilo=cartorio] nav{justify-content:flex-start;border-top:0;border-bottom:2px solid var(--tinta);gap:0 .3rem}
+[data-estilo=cartorio] nav button{font-size:1.05rem;padding:.6rem .7rem .3rem;border:1px solid var(--linha);border-bottom:0;border-radius:4px 4px 0 0}
+[data-estilo=cartorio] nav button[aria-current]{background:var(--tinta);color:var(--papel);text-decoration:none}
+[data-estilo=cartorio] .termo .lacre{width:9.5rem;height:auto;min-height:4rem;border-radius:4px;background:none;border:4px double var(--lacre);color:var(--lacre);box-shadow:none;text-shadow:none;transform:rotate(-4deg)}
+[data-estilo=cartorio] .termo{font-size:clamp(1.2rem,3vw,1.5rem)}
+
+/* Azulejo: o painel cercado por uma faixa de azulejos. */
+html[data-estilo=azulejo] .folha{border:solid #0000;border-width:48px 0;background:url(/azulejo.svg) 0 0/48px 48px repeat-x border-box,url(/azulejo.svg) 0 100%/48px 48px repeat-x border-box,linear-gradient(var(--papel),var(--papel)) padding-box;padding-block:2.4rem}
+html[data-estilo=azulejo][data-modo=escuro] .folha{background-blend-mode:multiply,multiply,normal;background-color:#5f7fb8}
+[data-estilo=azulejo] :is(h1,h2){color:var(--lacre)}[data-estilo=azulejo] h1{font-size:clamp(2.2rem,7vw,3.9rem)}
+[data-estilo=azulejo] nav{border-block:0}[data-estilo=azulejo] nav button{font-size:1.1rem;border-bottom:3px solid #0000}
+[data-estilo=azulejo] nav button[aria-current]{text-decoration:none;border-color:var(--lacre)}
+[data-estilo=azulejo] .termo .lacre{border-radius:4px;transform:none;background:var(--botao);color:var(--nobotao);box-shadow:none;text-shadow:none}
+[data-estilo=azulejo] :is(button:not(.link):not(.lacre):not(nav *),.arquivo){border-color:var(--botao);border-radius:3px}
+
+/* Leitura fácil: letra maior, linhas curtas, nada atrás do texto. */
+[data-estilo=leitura] body{font-size:1.25rem;line-height:1.65}html[data-estilo=leitura] .folha{max-width:58rem;box-shadow:none;border-radius:8px}
+[data-estilo=leitura] header{text-align:left}[data-estilo=leitura] :is(h1,h2,h3,h4){font-weight:700}[data-estilo=leitura] h1{font-size:clamp(2rem,6vw,2.8rem)}
+[data-estilo=leitura] nav{justify-content:flex-start;gap:.5rem;border:0}[data-estilo=leitura] nav button{border:2px solid var(--linha);border-radius:6px;padding:.4rem .9rem;font-size:1.1rem}
+[data-estilo=leitura] nav button[aria-current]{background:var(--botao);color:var(--nobotao);border-color:var(--botao);text-decoration:none}
+[data-estilo=leitura] .termo .lacre{width:auto;height:auto;min-height:56px;padding:.6rem 2rem;border-radius:6px;transform:none;background:var(--botao);color:var(--nobotao);box-shadow:none;text-shadow:none}
+[data-estilo=leitura] :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){border:2px solid var(--linha);border-radius:4px}[data-estilo=leitura] :is(.nota,.muted){font-style:normal}
+@media(max-width:44rem){html[data-estilo=azulejo] .folha{border-width:32px 0;background-size:32px 32px,32px 32px,auto}html[data-estilo=cartorio] .folha{padding-left:2.6rem}[data-estilo=cartorio] nav{border-bottom:0;gap:.3rem}[data-estilo=cartorio] nav button{border-bottom:1px solid var(--linha);border-radius:3px}}
+/* No papel, sempre tinta escura. */
+@media print{html[data-estilo][data-modo]{--tinta:#111;--desbotada:#333;--lacre:#111;--linha:#888;--papel:#fff;--mesa:#fff;--mesa2:#fff;--campo:#fff;--bom:#111;--medio:#111;--ruim:#111}html .folha{background:none!important;border:0!important;box-shadow:none!important}}

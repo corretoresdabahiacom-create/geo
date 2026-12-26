@@ -6,12 +6,13 @@ import { Cidadania } from './Cidadania';
 import { Fontes } from './Fontes';
 import { Privacidade } from './Privacidade';
 import { Legal } from './Legal';
+import { Configuracoes } from './Configuracoes';
 import { type Documento, gravarArvore, gravarDocumentos, juntar, lerArvore, lerDocumentos, lerHistorico, type Mudanca, nomeDe, type Pessoa, pessoaVazia } from './familia';
 import { CAMPOS_CONSULTA, type Consulta, type Registro, type Tipo } from './tipos';
 
 // Sem a chave, o Firebase derruba a página inteira; por isso só é carregado quando existe.
 const Conta = import.meta.env.VITE_FIREBASE_API_KEY ? lazy(() => import('./Conta')) : null;
-const ABAS = { busca: 'Busca', leitura: 'Ler documento', arvore: 'Árvore', cidadania: 'Cidadania', fontes: 'Fontes', conta: 'Conta' } as const;
+const ABAS = { busca: 'Busca', leitura: 'Ler documento', arvore: 'Árvore', cidadania: 'Cidadania', fontes: 'Fontes', conta: 'Conta', config: 'Configurações' } as const;
 type Aba = keyof typeof ABAS | 'legal';
 export const VAZIA = Object.fromEntries(CAMPOS_CONSULTA.map(k => [k, ''])) as Consulta;
 export type Guardar = (l: Pessoa[], acao: string) => void;
@@ -41,13 +42,14 @@ export function App() {
     </header>
     <main>
       <p role="status" className="aviso">{aviso}</p>
-      <div hidden={aba !== 'busca'}><Busca key={pedido.n} inicial={pedido.consulta} tipoInicial={pedido.tipo} anotar={anotar} juntar={juntarA} pessoas={pessoas} /></div>
+      <div hidden={aba !== 'busca'}><Busca key={pedido.n} inicial={pedido.consulta} tipoInicial={pedido.tipo} anotar={anotar} juntar={juntarA} procurar={procurar} pessoas={pessoas} /></div>
       <div hidden={aba !== 'leitura'}><Leitura pessoas={pessoas} guardar={guardar} documentos={documentos} guardarDocs={guardarDocs} procurar={procurar} /></div>
       {aba === 'arvore' && <Arvore pessoas={pessoas} guardar={guardar} procurar={procurar} historico={historico} documentos={documentos} />}
       {aba === 'cidadania' && <Cidadania pessoas={pessoas} />}
       {aba === 'fontes' && <Fontes />}
       {aba === 'conta' && <>{Conta ? <Suspense fallback={<p>Carregando…</p>}><Conta /></Suspense>
         : <section><h2>Conta</h2><p>O login ainda não foi ligado neste site. O restante funciona sem ele.</p></section>}<Privacidade /></>}
+      {aba === 'config' && <Configuracoes />}
       {aba === 'legal' && <Legal />}
     </main>
     <footer>Cada resultado mostra sua fonte e o grau de verificação. Confira sempre o documento original antes de afirmar um parentesco. Lugares do mapa: Open-Meteo e GeoNames, CC BY 4.0. <button className="link" onClick={() => { setAba('legal'); setAviso(''); scrollTo(0, 0); }}>Privacidade, termos e cookies</button></footer>

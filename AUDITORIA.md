@@ -7,7 +7,7 @@ React 18 e Vite no navegador, Cloudflare Worker na API, Workers AI, D1 para saú
 | Integração | Situação encontrada | O que mudou |
 |---|---|---|
 | IBGE, Wikidata, Internet Archive, Wikipédia | Reais e funcionando, mas em um arquivo só e entregues juntas no fim | Um adaptador por fonte, entrega progressiva, nova tentativa, limite e medição |
-| Workers AI | Real e funcionando | Confiança, papéis familiares, correção humana e Claude opcional |
+| Workers AI | Real e funcionando | Confiança, papéis familiares, correção humana. ChatGPT, Gemini e outras seis com chave própria, com o Claude conferindo |
 | Firebase | Configurado; regras do Firestore ainda não publicadas | Sem mudança |
 | Links externos | 8 acervos | 58 acervos, 24 países, filtrados por país e tipo |
 
