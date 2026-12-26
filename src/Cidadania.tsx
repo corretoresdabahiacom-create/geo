@@ -3,8 +3,8 @@ import { ancestrais, linhaDireta, nomeDe, type Pessoa } from './familia';
 import { analisar, CONSULTADO_EM, nomeGeracao, type PaisCidadania, REGRAS } from './nacionalidade';
 
 const ROTULO = { contra: 'Obstáculo', verificar: 'Verificar', favor: 'A favor' };
-export function Cidadania({ pessoas }: { pessoas: Pessoa[] }) {
-  const [pais, setPais] = useState<PaisCidadania>('PT'), [quem, setQuem] = useState(''), [origem, setOrigem] = useState('');
+export function Cidadania({ pessoas, inicial }: { pessoas: Pessoa[]; inicial?: { pais: string; eu: string; origem: string } }) {
+  const [pais, setPais] = useState((inicial?.pais ?? 'PT') as PaisCidadania), [quem, setQuem] = useState(inicial?.eu ?? ''), [origem, setOrigem] = useState(inicial?.origem ?? '');
   const mapa = new Map(pessoas.map(p => [p.id, p])), eu = mapa.get(quem), acima = eu ? [...ancestrais(eu.id, mapa)].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]) : [];
   const linha = eu && origem && acima.some(([id]) => id === origem) ? linhaDireta(origem, eu.id, mapa) : null, a = linha && analisar(pais, linha);
   return (<section>

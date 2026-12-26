@@ -1,0 +1,54 @@
+import { ancestrais, linhaDireta, nomeDe, type Pessoa, podeEstarViva } from './familia';
+import { analisar, type PaisCidadania, REGRAS } from './nacionalidade';
+import { palavras, semAcento } from './nomes';
+import { type Pais, PAISES } from './tipos';
+import { anoDe } from './vinculo';
+
+export type Acao = 'pai' | 'mae' | 'ficha' | 'procurar';
+export type Dica = { texto: string; acao?: Acao; alerta?: boolean };
+/** Como as pessoas e os documentos escrevem o país ou a nacionalidade, sem acento. */
+const FALADO: Partial<Record<Pais, string[]>> = {
+  BR: ['brasileiro', 'brasileira', 'brazil'], PT: ['portugues', 'portuguesa'], IT: ['italiano', 'italiana', 'italia'], ES: ['espanhol', 'espanhola', 'espana'], DE: ['alemao', 'alema', 'deutschland', 'prussia'], FR: ['frances', 'francesa', 'france'],
+  PL: ['polones', 'polonesa', 'polaco', 'polaca', 'polska'], AT: ['austriaco', 'austriaca', 'osterreich'], JP: ['japones', 'japonesa'], UA: ['ucraniano', 'ucraniana'], RU: ['russo', 'russa'], NL: ['holandes', 'holandesa', 'paises baixos'], CH: ['suico', 'suica']
+};
+/** País de origem declarado na ficha: a nacionalidade ou o fim do lugar de nascimento. Sobrenome e nome de cidade não contam. */
+export function paisDe(p: Pessoa): Pais | undefined {
+  const achar = (t: string) => { const s = semAcento(t).trim(); return s ? (Object.keys(PAISES) as Pais[]).find(k => s === semAcento(PAISES[k]) || FALADO[k]?.includes(s)) : undefined; };
+  const partes = p.local.split(/[,()/-]/).filter(x => x.trim());
+  const fim = (partes.at(-1) ?? '').trim();
+  return achar(p.nacionalidade) ?? (ESTADOS.has(semAcento(fim)) ? 'BR' : achar(fim));
+}
+// Estado brasileiro no fim do lugar já diz o país. ES é Espírito Santo, não Espanha.
+const ESTADOS = new Set('ac al ap am ba ce df es go ma mt ms mg pa pb pr pe pi rj rn rs ro rr sc sp se to|acre|alagoas|amapa|amazonas|bahia|ceara|distrito federal|espirito santo|goias|maranhao|mato grosso|mato grosso do sul|minas gerais|para|paraiba|parana|pernambuco|piaui|rio de janeiro|rio grande do norte|rio grande do sul|rondonia|roraima|santa catarina|sao paulo|sergipe|tocantins'.split('|').flatMap((x, i) => i ? [x] : x.split(' ')));
+
+/** O que falta e o que não bate na ficha, do mais útil ao menos. Só regras simples sobre o que a pessoa escreveu. */
+export function dicasDe(p: Pessoa, l: Pessoa[]): Dica[] {
+  const mapa = new Map(l.map(x => [x.id, x])), pai = mapa.get(p.pai), mae = mapa.get(p.mae), n = anoDe(p.nascimento), o = anoDe(p.obito), nome = p.nome.split(' ')[0] || nomeDe(p), viva = podeEstarViva(p, l), pais = paisDe(p), d: Dica[] = [];
+  if (n && o && o < n) d.push({ texto: `O falecimento (${o}) está antes do nascimento (${n}). Confira as datas.`, acao: 'ficha', alerta: true });
+  for (const [g, quem] of [[pai, 'pai'], [mae, 'mãe']] as const) { const a = g && anoDe(g.nascimento); if (a && n && (n - a < 13 || n - a > (quem === 'pai' ? 80 : 55))) d.push({ texto: `${n <= a ? `Pelas datas, ${nomeDe(g!)} nasceu depois de ${nome}` : `${nomeDe(g!)} teria ${n - a} anos quando ${nome} nasceu`}. Pode ser erro de data ou outra pessoa de mesmo nome.`, acao: 'ficha', alerta: true }); }
+  if (!pai && !mae) d.push({ texto: viva ? `A certidão de nascimento de ${nome} traz os nomes dos pais e também dos quatro avós. É o melhor começo.` : `A certidão de óbito ou de casamento de ${nome} costuma trazer os nomes dos pais.`, acao: 'pai' });
+  else if (!pai) d.push({ texto: `Falta o pai de ${nome}. O nome dele costuma estar na certidão de nascimento ou de casamento.`, acao: 'pai' });
+  else if (!mae) d.push({ texto: `Falta a mãe de ${nome}. Use o nome de solteira: é com ele que os registros antigos aparecem.`, acao: 'mae' });
+  if (!n) d.push({ texto: `Quando ${nome} nasceu? Um ano aproximado já ajuda a separar pessoas de mesmo nome.`, acao: 'ficha' });
+  if (!p.local) d.push({ texto: `Em que cidade ${nome} nasceu? É o que diz em qual cartório ou paróquia procurar.`, acao: 'ficha' });
+  else if (!pais && !viva) d.push({ texto: `Escreva também o país, como em "${p.local.split(',')[0]}, Itália". Assim o site percebe se há caminho para cidadania.`, acao: 'ficha' });
+  const marido = p.sexo === 'F' ? p.conjuges.map(c => mapa.get(c)).find(c => c?.sobrenome && palavras(c.sobrenome).at(-1) === palavras(p.sobrenome).at(-1)) : undefined;
+  if (marido && (!pai || palavras(pai.sobrenome).at(-1) !== palavras(p.sobrenome).at(-1))) d.push({ texto: `${nome} está com o mesmo sobrenome de ${nomeDe(marido)}. Se for o nome de casada, anote o de solteira.`, acao: 'ficha' });
+  if (!viva && pais === 'BR' && n && n < 1889) d.push({ texto: `Antes de 1889 não havia registro civil obrigatório no Brasil. Procure o batismo de ${nome} nos livros da igreja.`, acao: 'procurar' });
+  else if (!viva && pais && pais !== 'BR') d.push({ texto: `Procure a chegada de ${nome} nas listas de passageiros e o registro de nascimento em ${PAISES[pais]}, com a grafia original do nome.`, acao: 'procurar' });
+  if (!viva && !p.fontes.some(f => f.natureza === 'documental')) d.push({ texto: `Nenhum documento de ${nome} foi conferido ainda. Procure registros e anexe o que achar.`, acao: 'procurar' });
+  return d;
+}
+
+export type Caminho = { pais: Pais; origem: Pessoa; linha: Pessoa[]; temRegra: boolean; via: string; obstaculo?: string };
+/** Antepassados nascidos ou nacionais de outro país. Indica o que examinar; não diz que há direito. Um por país: o mais próximo de quem pede. */
+export function caminhos(eu: Pessoa, l: Pessoa[]): Caminho[] {
+  const mapa = new Map(l.map(p => [p.id, p])), vistos = new Set<Pais>(), r: Caminho[] = [];
+  for (const [id, n] of [...ancestrais(eu.id, mapa)].sort((a, b) => a[1] - b[1])) {
+    const origem = mapa.get(id)!, pais = paisDe(origem); if (!n || !pais || pais === 'BR' || vistos.has(pais)) continue;
+    const linha = linhaDireta(id, eu.id, mapa); if (!linha) continue; vistos.add(pais);
+    const temRegra = Object.hasOwn(REGRAS, pais), a = temRegra ? analisar(pais as PaisCidadania, linha) : undefined;
+    r.push({ pais, origem, linha, temRegra, via: a?.via ?? '', obstaculo: a?.pontos.find(p => p.tipo === 'contra')?.texto });
+  }
+  return r;
+}

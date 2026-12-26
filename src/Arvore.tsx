@@ -4,14 +4,16 @@ import type { Guardar, Procurar } from './App';
 import { cacheGet, cacheSet } from './cache';
 import { ancestrais, baixar, descendentes, type Documento, DOCUMENTOS, type Fonte, fonteVazia, marcos, type Mudanca, nomeDe, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from './familia';
 import { Ligacao } from './Ligacao';
+import { consultaDe, Quadro, Rapida, Tarefas } from './Quadro';
+import type { Pais } from './tipos';
 import { deGedcom, deGedcomX, paraGedcom, paraGedcomX } from './gedcom';
 import { semAcento } from './nomes';
 import { NATUREZAS, type Natureza } from './tipos';
 import { MUNDO } from './mundo';
 import { anoDe } from './vinculo';
 
-type Props = { pessoas: Pessoa[]; guardar: Guardar; procurar: Procurar; historico: Mudanca[]; documentos: Documento[] };
-const VISTAS = { prova: 'Prova da ligação', ascendente: 'Antepassados', descendente: 'Descendentes', geracoes: 'Por gerações', tempo: 'Linha do tempo', mapa: 'Mapa de migração', cemiterios: 'Sepultamentos', relatorio: 'Relatório' } as const;
+type Props = { pessoas: Pessoa[]; guardar: Guardar; procurar: Procurar; historico: Mudanca[]; documentos: Documento[]; cidadania: (pais: Pais, eu: string, origem: string) => void };
+const VISTAS = { quadro: 'Quadro da família', tarefas: 'Tarefas e dicas', prova: 'Prova da ligação', ascendente: 'Antepassados', descendente: 'Descendentes', geracoes: 'Por gerações', tempo: 'Linha do tempo', mapa: 'Mapa de migração', cemiterios: 'Sepultamentos', relatorio: 'Relatório' } as const;
 type Vista = keyof typeof VISTAS;
 const CAMPOS = [['nome', 'Nome'], ['sobrenome', 'Sobrenome'], ['nascimento', 'Nascimento'], ['local', 'Lugar de nascimento'], ['casamento', 'Casamento'], ['obito', 'Falecimento'], ['localObito', 'Lugar do falecimento'], ['sepultamento', 'Cemitério ou lugar de sepultamento'], ['profissao', 'Profissão'], ['nacionalidade', 'Nacionalidade'], ['naturalizacao', 'Data de naturalização']] as const;
 /** Com a grafia do documento: é o que permite comparar um registro com o outro. */
@@ -44,9 +46,12 @@ function Relatorio({ pessoas, raiz }: { pessoas: Pessoa[]; raiz: Pessoa }) {
         {p.notas && <p className="escrito">{p.notas}</p>}{p.fontes.length > 0 ? <ul>{p.fontes.map((f, i) => <li key={i}>{f.texto} {f.url} [{NATUREZAS[f.natureza]}]</li>)}</ul> : p.viva !== 'sim' && <p className="nota">Sem fonte: {NATUREZAS.usuario.toLowerCase()}.</p>}</section>); })}</article></>);
 }
 
-export function Arvore({ pessoas, guardar, procurar, historico, documentos }: Props) {
-  const [raiz, setRaiz] = useState(''), [vista, setVista] = useState<Vista>('ascendente'), [edicao, setEdicao] = useState<Pessoa | null>(null), [erro, setErro] = useState(''), [comparada, setComparada] = useState('');
-  const mapa = new Map(pessoas.map(p => [p.id, p])), inicio = mapa.get(raiz) ?? pessoas[0];
+export function Arvore({ pessoas, guardar, procurar, historico, documentos, cidadania }: Props) {
+  const [raiz, setRaiz] = useState(''), [vista, setVista] = useState<Vista>('quadro'), [edicao, setEdicao] = useState<Pessoa | null>(null), [erro, setErro] = useState(''), [comparada, setComparada] = useState('');
+  const [idEu, setIdEu] = useState('');
+  useEffect(() => { cacheGet<string>('eu').then(x => typeof x === 'string' && setIdEu(x)).catch(() => {}); }, []);
+  const souEu = (id: string) => { setIdEu(id); setRaiz(id); cacheSet('eu', id).catch(() => {}); };
+  const mapa = new Map(pessoas.map(p => [p.id, p])), eu = mapa.get(idEu), inicio = mapa.get(raiz) ?? eu ?? pessoas[0], ficha = (p: Pessoa) => { setEdicao(p); scrollTo({ top: 0, behavior: 'smooth' }); };
   const cartao = (p: Pessoa, papel: string) => <button className="pessoa" onClick={() => { setEdicao(p); scrollTo(0, 0); }}><small>{papel}</small>{nomeDe(p)}<small>{resumo(p)}{p.fontes.some(f => f.natureza === 'documental') && ' · documentada'}</small></button>;
 
   // O caminho impede laço infinito em GEDCOM importado com erro.
@@ -90,12 +95,15 @@ export function Arvore({ pessoas, guardar, procurar, historico, documentos }: Pr
   const genitor = (k: 'pai' | 'mae', rotulo: string) => <label>{rotulo}<select value={E![k]} onChange={e => muda({ [k]: e.target.value })}><option value="">não sei</option>{pessoas.filter(p => !proibidos.has(p.id) && p.sexo !== (k === 'pai' ? 'F' : 'M')).map(p => <option key={p.id} value={p.id}>{nomeDe(p)}</option>)}</select></label>;
   const mudaFonte = (i: number, x: Partial<Fonte>) => muda({ fontes: E!.fontes.map((f, j) => j === i ? { ...f, ...x } : f) }), docs = E ? documentos.filter(d => d.pessoas.includes(E.id)) : [];
 
+  const ferramentas = <><div className="acoes"><button onClick={() => setEdicao(pessoaVazia())}>Nova pessoa</button>
+      <label className="arquivo">Importar<input type="file" accept=".ged,.gedcom,.json" onChange={importar} /></label>
+      {pessoas.length > 0 && <select aria-label="Exportar" value="" onChange={e => exportar(e.target.value)}><option value="">Exportar…</option><option value="copia">Cópia completa, só para você (GEDCOM)</option><option value="5">Para compartilhar, sem vivos (GEDCOM 5.5.1)</option><option value="7">Para compartilhar, sem vivos (GEDCOM 7)</option><option value="x">Para compartilhar, sem vivos (GEDCOM X)</option></select>}</div>
+    {inicio && <label>Parentesco com<select value={comparada} onChange={e => setComparada(e.target.value)}><option value="">escolha…</option>{pessoas.filter(p => p.id !== inicio.id).map(p => <option key={p.id} value={p.id}>{nomeDe(p)}</option>)}</select></label>}</>;
+
   return (<section>
     <h2>Árvore da família</h2>
     <p className="nota">Fica guardada só neste navegador. Baixe uma cópia de vez em quando para não perder.</p>
-    <div className="acoes"><button onClick={() => setEdicao(pessoaVazia())}>Nova pessoa</button>
-      <label className="arquivo">Importar<input type="file" accept=".ged,.gedcom,.json" onChange={importar} /></label>
-      {pessoas.length > 0 && <select aria-label="Exportar" value="" onChange={e => exportar(e.target.value)}><option value="">Exportar…</option><option value="copia">Cópia completa, só para você (GEDCOM)</option><option value="5">Para compartilhar, sem vivos (GEDCOM 5.5.1)</option><option value="7">Para compartilhar, sem vivos (GEDCOM 7)</option><option value="x">Para compartilhar, sem vivos (GEDCOM X)</option></select>}</div>
+    {pessoas.length > 0 && <details><summary>Importar, exportar e comparar</summary>{ferramentas}</details>}
     {erro && <p role="alert" className="err">{erro}</p>}
     {E && <form className="card ficha" onSubmit={salvar}>
       <h3>{mapa.has(E.id) ? nomeDe(E) : 'Nova pessoa'}</h3>
@@ -113,18 +121,19 @@ export function Arvore({ pessoas, guardar, procurar, historico, documentos }: Pr
         <button type="button" className="link" onClick={() => muda({ fontes: [...E.fontes, fonteVazia()] })}>Acrescentar</button>{docs.length > 0 && <p>Documentos lidos: {docs.map(d => d.t.tipo).join(', ')}. Abra em Ler documento.</p>}</fieldset>
       <label className="larga">Notas<textarea rows={3} value={E.notas} onChange={e => muda({ notas: e.target.value })} /></label>
       <div className="acoes larga"><button>Salvar</button>
-        {(E.sobrenome || E.nome) && <button type="button" onClick={() => { const n = anoDe(E.nascimento); procurar({ nome: E.nome, sobrenome: E.sobrenome, lugar: E.local.split(',')[0], de: n ? String(n - 3) : '', ate: n ? String(n + 3) : '', pai: mapa.get(E.pai)?.nome ?? '', mae: mapa.get(E.mae)?.nome ?? '' }); }}>Procurar registros</button>}
+        {(E.sobrenome || E.nome) && <button type="button" onClick={() => procurar(consultaDe(E, mapa))}>Procurar registros</button>}
         <button type="button" className="link" onClick={() => setEdicao(null)}>Fechar</button>{mapa.has(E.id) && <button type="button" className="link" onClick={() => apagar(E)}>Apagar</button>}</div>
     </form>}
     {inicio ? <><div className="filtros"><label>Pessoa central<select value={inicio.id} onChange={e => setRaiz(e.target.value)}>{pessoas.map(p => <option key={p.id} value={p.id}>{nomeDe(p)}</option>)}</select></label>
-      <label>Ver como<select value={vista} onChange={e => setVista(e.target.value as Vista)}>{Object.entries(VISTAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-      <label>Parentesco com<select value={comparada} onChange={e => setComparada(e.target.value)}><option value="">escolha…</option>{pessoas.filter(p => p.id !== inicio.id).map(p => <option key={p.id} value={p.id}>{nomeDe(p)}</option>)}</select></label></div>
+      <label>Ver como<select value={vista} onChange={e => setVista(e.target.value as Vista)}>{Object.entries(VISTAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label></div>
       {mapa.get(comparada) && comparada !== inicio.id && <p className="aviso-linha">{(g => g ? `${nomeDe(mapa.get(comparada)!)} é ${g} de ${nomeDe(inicio)}.` : `Não há parentesco registrado entre ${nomeDe(mapa.get(comparada)!)} e ${nomeDe(inicio)}. Sobrenome igual não basta.`)(parentesco(mapa.get(comparada)!, inicio, pessoas))}</p>}
+      {vista === 'quadro' && <Quadro pessoas={pessoas} guardar={guardar} procurar={procurar} eu={eu} souEu={souEu} foco={inicio} focar={setRaiz} ficha={ficha} cidadania={cidadania} />}
+      {vista === 'tarefas' && <Tarefas pessoas={pessoas} eu={eu ?? inicio} procurar={procurar} ficha={ficha} />}
       {(vista === 'ascendente' || vista === 'descendente') && <ul className="ramos">{ramo(inicio, 'início', [inicio.id], vista === 'ascendente')}</ul>}
       {vista === 'prova' && <Ligacao pessoas={pessoas} pessoa={inicio} procurar={procurar} />}
       {vista === 'geracoes' && geracoes()}{vista === 'cemiterios' && sepulturas()}{vista === 'mapa' && <Mapa pessoas={pessoas} />}{vista === 'relatorio' && <Relatorio pessoas={pessoas} raiz={inicio} />}
       {vista === 'tempo' && <ol className="tempo">{marcos(pessoas).map((m, i) => <li key={i}><b>{m.ano ?? 's/d'}</b><span>{nomeDe(m.p)}: {[m.texto, m.lugar, m.data !== String(m.ano) && m.data].filter(Boolean).join(', ')}</span></li>)}</ol>}</>
-      : <p>Comece por você: crie sua ficha, depois a dos seus pais, e ligue um ao outro.</p>}
+      : <div className="card"><Rapida titulo="Comece por você" dica="Depois o quadro abre lugar para seus pais, avós e bisavós. Preencha só o que souber." sugestao={{ viva: 'sim' }} botao="Começar minha árvore" enviar={p => { guardar([p], `Começou a árvore por ${nomeDe(p)}`); souEu(p.id); }} /><p>Já tem uma árvore em outro programa? Traga o arquivo GEDCOM.</p>{ferramentas}</div>}
     {historico.length > 0 && <details><summary>Histórico de alterações ({historico.length})</summary><ul>{historico.map(h => <li key={h.quando}>{new Date(h.quando).toLocaleString('pt-BR')}: {h.acao}. <button className="link" onClick={() => { if (confirm('Voltar a árvore ao que era antes desta alteração? A versão atual fica no histórico.')) { guardar(h.antes, `Voltou para antes de: ${h.acao}`); setEdicao(null); } }}>Desfazer até aqui</button></li>)}</ul></details>}
   </section>);
 }

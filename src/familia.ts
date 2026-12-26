@@ -164,3 +164,13 @@ export const lerDocumentos = async () => moldarDocumentos(await cacheGet('docume
 export const gravarDocumentos = (l: Documento[]) => cacheSet('documentos', l);
 
 export const baixar = (nome: string, texto: string, tipo = 'text/plain') => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: tipo })); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+
+export type Laco = 'pai' | 'mae' | 'conjuge' | 'filho';
+/** Liga uma pessoa nova a quem já está na árvore. Pai e mãe da mesma pessoa viram casal, e o filho recebe também o cônjuge único. */
+export function acrescentar(l: Pessoa[], alvo: Pessoa, laco: Laco, nova: Pessoa): Pessoa[] {
+  const casar = (x: Pessoa[], a: string, b: string) => x.map(p => p.id === a && !p.conjuges.includes(b) ? { ...p, conjuges: [...p.conjuges, b] } : p.id === b && !p.conjuges.includes(a) ? { ...p, conjuges: [...p.conjuges, a] } : p);
+  if (laco === 'conjuge') return casar([...l, nova], alvo.id, nova.id);
+  if (laco === 'filho') { const eMae = alvo.sexo === 'F', outro = alvo.conjuges.length === 1 ? alvo.conjuges[0] : ''; return [...l, { ...nova, pai: eMae ? outro : alvo.id, mae: eMae ? alvo.id : outro }]; }
+  const outro = laco === 'pai' ? alvo.mae : alvo.pai, x = [...l.map(p => p.id === alvo.id ? { ...p, [laco]: nova.id } : p), nova];
+  return outro ? casar(x, outro, nova.id) : x;
+}

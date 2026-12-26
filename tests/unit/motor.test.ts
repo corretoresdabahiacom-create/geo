@@ -7,7 +7,8 @@ import { CONECTORES } from '../../worker/conectores';
 import { podeEstarViva as registroVivo } from '../../worker/conectores/base';
 import { ACERVOS } from '../../src/acervos';
 import { analisar } from '../../src/nacionalidade';
-import { aplicar, descendentes, juntar, linhaDireta, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from '../../src/familia';
+import { caminhos, dicasDe, paisDe } from '../../src/dicas';
+import { acrescentar, aplicar, descendentes, juntar, type Laco, linhaDireta, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from '../../src/familia';
 import { provar } from '../../src/prova';
 import { deGedcom, deGedcomX, paraGedcom, paraGedcomX } from '../../src/gedcom';
 import { grafias } from '../../src/grafias';
@@ -198,5 +199,29 @@ describe('prova da ligação', () => {
   it('registro encontrado é juntado sem trocar o que já existe', () => {
     const p = pessoa({ nome: 'Ana', nascimento: '1850' }), r: Registro = { fonte: 'x', tipo: 'imigracao', natureza: 'nao_verificada', titulo: 'Ana Teste', url: 'https://t/1', instituicao: 'x', pessoa: { nome: 'Ana Teste', nascimento: '1851', local: 'Braga' } }, q = juntar(juntar(p, r), r);
     expect(q).toMatchObject({ nascimento: '1850', local: 'Braga' }); expect(q.fontes).toHaveLength(1); expect(q.fontes[0]).toMatchObject({ tipo: 'imigracao', ficha: { local: 'Braga' } });
+  });
+});
+
+describe('quadro da família', () => {
+  const eu = pessoa({ id: 'eu', nome: 'Ana', sobrenome: 'Modelo', nascimento: '1980', local: 'Campinas, SP', viva: 'sim' }), mapaDe = (l: Pessoa[]) => new Map(l.map(p => [p.id, p]));
+  const com = (l: Pessoa[], alvo: string, laco: Laco, x: Partial<Pessoa>) => acrescentar(l, mapaDe(l).get(alvo)!, laco, pessoa(x));
+  it('sobe de você aos avós e casa os pais entre si', () => {
+    let l = com([eu], 'eu', 'pai', { id: 'p', nome: 'João', sexo: 'M' }); l = com(l, 'eu', 'mae', { id: 'm', nome: 'Rosa', sexo: 'F' }); l = com(l, 'p', 'pai', { id: 'a', nome: 'Giovanni', sexo: 'M' });
+    const m = mapaDe(l); expect(m.get('p')!.conjuges).toEqual(['m']); expect(m.get('m')!.conjuges).toEqual(['p']); expect(parentesco(m.get('a')!, m.get('eu')!, l)).toBe('avô');
+    const f = mapaDe(com(l, 'm', 'filho', { id: 'i', nome: 'Rui' })).get('i')!; expect([f.pai, f.mae]).toEqual(['p', 'm']);
+  });
+  it('reconhece o país só pelo que está escrito', () => {
+    const de = (local: string, nacionalidade = '') => paisDe(pessoa({ local, nacionalidade }));
+    expect([de('Treviso, Itália'), de('Vitória, ES'), de('Salvador - BA'), de('Porto, Portugal'), de('', 'Alemã'), de('Nova Itália'), de('Lisboa')]).toEqual(['IT', 'BR', 'BR', 'PT', 'DE', undefined, undefined]);
+  });
+  it('avisa do caminho de cidadania sem prometer direito, e não inventa por sobrenome', () => {
+    let l = com([eu], 'eu', 'pai', { id: 'p', nome: 'João', sexo: 'M', nascimento: '1950', local: 'Campinas, SP' }); expect(caminhos(eu, com(l, 'p', 'pai', { id: 'x', nome: 'Giuseppe', sobrenome: 'Rossi' }))).toEqual([]);
+    l = com(l, 'p', 'pai', { id: 'a', nome: 'Manuel', sexo: 'M', nascimento: '1920', local: 'Porto, Portugal' }); const [c] = caminhos(mapaDe(l).get('eu')!, l); expect([c.pais, c.origem.id, c.linha.length, c.temRegra]).toEqual(['PT', 'a', 3, true]); expect(c.via).toMatch(/neto/);
+    l = com(l, 'a', 'pai', { id: 'b', nome: 'Taro', local: 'Osaka, Japão' }); expect(caminhos(mapaDe(l).get('eu')!, l).find(x => x.pais === 'JP')!.temRegra).toBe(false);
+  });
+  it('dá dica útil e aponta data impossível', () => {
+    const t = (l: Pessoa[], id: string) => dicasDe(mapaDe(l).get(id)!, l).map(d => `${d.alerta ? '!' : ''}${d.texto}`).join('\n');
+    expect(t([eu], 'eu')).toMatch(/quatro avós/); const l = com([eu], 'eu', 'mae', { id: 'm', nome: 'Rosa', sexo: 'F', nascimento: '1975' }); expect(t(l, 'eu')).toMatch(/!Rosa teria 5 anos/); expect(t(l, 'eu')).toMatch(/Falta o pai/);
+    expect(t([pessoa({ id: 'v', nome: 'José', nascimento: '1870', local: 'Salvador, BA' })], 'v')).toMatch(/livros da igreja/);
   });
 });
