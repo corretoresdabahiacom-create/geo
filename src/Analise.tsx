@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fluxo } from './api';
 import type { Procurar } from './App';
 import { type EtapaAnalise, type ItemAnalise, nomeIa, type Relacao } from './ias';
@@ -8,13 +8,15 @@ const RELACAO: Record<Relacao, [string, string]> = { provavel: ['Provável', 'fo
 type De<E> = Extract<EtapaAnalise, { etapa: E }>;
 
 /** Mostra cada IA trabalhando, o que a conferente disse de cada uma e o resultado. */
-export function Analise({ alvo, itens, pronto, procurar }: { alvo: string; itens: (ItemAnalise & { url?: string })[]; pronto: boolean; procurar: Procurar }) {
+export function Analise({ alvo, itens, pronto, procurar, sozinha }: { sozinha?: string; alvo: string; itens: (ItemAnalise & { url?: string })[]; pronto: boolean; procurar: Procurar }) {
   const [etapas, setEtapas] = useState<EtapaAnalise[]>([]), [enviados, setEnviados] = useState(itens), [rodando, setRodando] = useState(false), [erro, setErro] = useState('');
   async function rodar() {
     setEtapas([]); setErro(''); setRodando(true); setEnviados(itens);
     try { await fluxo<EtapaAnalise>('analisar', e => setEtapas(l => [...l, e]), { alvo, itens: itens.map(({ url: _, ...x }) => x) }); } catch (e) { setErro((e as Error).message); }
     setRodando(false);
   }
+  // Com `sozinha`, roda quando o assunto muda, depois de uma pausa para não chamar as IAs a cada tecla.
+  useEffect(() => { if (!sozinha || !pronto) return; const t = setTimeout(rodar, 1500); return () => clearTimeout(t); }, [sozinha]);
   const inicio = etapas.find((e): e is De<'inicio'> => e.etapa === 'inicio'), final = etapas.find((e): e is De<'final'> => e.etapa === 'final'), falha = etapas.find((e): e is De<'falha'> => e.etapa === 'falha'), ias = etapas.filter((e): e is De<'ia'> => e.etapa === 'ia');
   return (<>
     <div className="acoes"><button onClick={rodar} disabled={rodando || !pronto}>{rodando ? 'Analisando…' : final ? 'Analisar de novo' : 'Pedir análise'}</button></div>

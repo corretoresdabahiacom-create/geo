@@ -237,3 +237,4 @@ html[data-estilo=cartorio] .dentro header>*,html[data-estilo=leitura] .dentro he
 @media(max-width:44rem){.inicio{min-height:calc(100dvh - 8.5rem)}html[data-estilo] .inicio nav{grid-template-columns:repeat(2,1fr)}html[data-estilo] .inicio nav button{min-height:6.6rem}.inicio nav button:last-child:nth-child(odd){grid-column:1/-1}
  .dentro nav,.dentro .lema{display:none}.dentro .marca{width:2.6rem;height:2.6rem}html[data-estilo] .dentro h1{font-size:1.6rem;margin-bottom:1rem}}
 .junto{white-space:nowrap}
+.quem .achou{color:var(--bom)}.nomes{border:1px solid var(--linha);padding:.4rem 1rem 1rem;margin:1rem 0;background:var(--campo)}

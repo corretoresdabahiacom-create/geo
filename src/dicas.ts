@@ -1,6 +1,7 @@
-import { ancestrais, type Documento, linhaDireta, nomeDe, PARENTES, type Pessoa, podeEstarViva } from './familia';
+import { ancestrais, type Documento, linhaDireta, nomeDe, PARENTES, type Pessoa, podeEstarViva, semNome } from './familia';
 import { analisar, type PaisCidadania, REGRAS } from './nacionalidade';
 import { compararNomes, palavras, semAcento, separar } from './nomes';
+import { linhagem, partesDoSobrenome } from './sobrenomes';
 import { type Pais, PAISES } from './tipos';
 import { anoDe } from './vinculo';
 
@@ -23,7 +24,7 @@ const ESTADOS = new Set('ac al ap am ba ce df es go ma mt ms mg pa pb pr pe pi r
 
 /** O que falta e o que não bate na ficha, do mais útil ao menos. Só regras simples sobre o que a pessoa escreveu. */
 export function dicasDe(p: Pessoa, l: Pessoa[]): Dica[] {
-  const mapa = new Map(l.map(x => [x.id, x])), pai = mapa.get(p.pai), mae = mapa.get(p.mae), n = anoDe(p.nascimento), o = anoDe(p.obito), nome = p.nome.split(' ')[0] || nomeDe(p), viva = podeEstarViva(p, l), pais = paisDe(p), d: Dica[] = [];
+  const mapa = new Map(l.map(x => [x.id, x])), quem = (id: string) => { const x = mapa.get(id); return semNome(x) ? undefined : x; }, pai = quem(p.pai), mae = quem(p.mae), n = anoDe(p.nascimento), o = anoDe(p.obito), nome = p.nome.split(' ')[0] || nomeDe(p), viva = podeEstarViva(p, l), pais = paisDe(p), d: Dica[] = [];
   if (n && o && o < n) d.push({ texto: `O falecimento (${o}) está antes do nascimento (${n}). Confira as datas.`, acao: 'ficha', alerta: true });
   for (const [g, quem] of [[pai, 'pai'], [mae, 'mãe']] as const) { const a = g && anoDe(g.nascimento); if (a && n && (n - a < 13 || n - a > (quem === 'pai' ? 80 : 55))) d.push({ texto: `${n <= a ? `Pelas datas, ${nomeDe(g!)} nasceu depois de ${nome}` : `${nomeDe(g!)} teria ${n - a} anos quando ${nome} nasceu`}. Pode ser erro de data ou outra pessoa de mesmo nome.`, acao: 'ficha', alerta: true }); }
   if (!pai && !mae) d.push({ texto: viva ? `A certidão de nascimento de ${nome} traz os nomes dos pais e também dos quatro avós. É o melhor começo.` : `A certidão de óbito ou de casamento de ${nome} costuma trazer os nomes dos pais.`, acao: 'pai' });
@@ -53,24 +54,18 @@ export function caminhos(eu: Pessoa, l: Pessoa[]): Caminho[] {
   return r;
 }
 
-/** Sobrenomes na ordem em que aparecem, com a partícula junto: "Pinto da Silva Filho" vira ["Pinto", "da Silva"] e final "Filho". */
-export function partesDoSobrenome(s: string): { partes: string[]; final: string } {
-  const t = s.trim().split(/\s+/).filter(Boolean), final = t.length > 1 && /^(filho|j[uú]nior|jr\.?|neto|sobrinho|segundo)$/i.test(t.at(-1)!) ? t.pop()! : '', partes: string[] = []; let junto = '';
-  for (const p of t) if (/^(d[aeo]s?|di|del|della|e|von|van|der)$/i.test(p)) junto += `${p} `; else { partes.push(junto + p); junto = ''; }
-  return { partes, final };
-}
 export type Sugestao = { nome: string; sobrenome: string; motivo: string };
 /** Quem pode ser o pai ou a mãe, pelo que já está neste navegador. Vem primeiro o que um documento diz; o sobrenome é só costume. */
-export function sugerirGenitor(p: Pessoa, k: 'pai' | 'mae', documentos: Documento[]): Sugestao[] {
+export function sugerirGenitor(p: Pessoa, k: 'pai' | 'mae', documentos: Documento[], l: Pessoa[] = [p]): Sugestao[] {
   const r: Sugestao[] = [], por = (nome: string, motivo: string) => { const n = nome.trim(); if (palavras(n).length && !r.some(x => semAcento(`${x.nome} ${x.sobrenome}`.trim()) === semAcento(n))) r.push({ ...separar(n), motivo }); };
   for (const f of p.fontes) { const n = f.ficha[k]; if (n) por(n, `Citado em: ${f.texto || 'documento da ficha'}`); }
   for (const d of documentos) for (const c of d.t.pessoas) {
     const papel = PARENTES[c.papel]?.[k === 'pai' ? 0 : 1]; if (!papel || compararNomes(nomeDe(p), c.nome).valor < .85) continue;
     const g = d.t.pessoas.find(x => x.papel === papel); if (g) por(g.nome, `Lido em: ${d.t.tipo || 'documento'}`);
   }
-  const { partes, final } = partesDoSobrenome(p.sobrenome);
-  if (k === 'pai' && /^(filho|j)/i.test(final)) r.push({ nome: p.nome, sobrenome: partes.join(' '), motivo: `Quem termina em ${final} costuma ter o nome do pai` });
-  else if (k === 'pai' && partes.length) r.push({ nome: '', sobrenome: partes.at(-1)!, motivo: 'O último sobrenome costuma vir do pai' });
-  else if (k === 'mae' && partes.length > 1) r.push({ nome: '', sobrenome: partes.slice(0, -1).join(' '), motivo: 'O primeiro sobrenome costuma vir da mãe' });
+  const { final } = partesDoSobrenome(p.sobrenome), { paterno, materno } = linhagem(p, l), outros = materno.filter(m => !m.de.includes(p));
+  if (k === 'pai' && /^(filho|j)/i.test(final)) r.push({ nome: p.nome, sobrenome: paterno.join(' '), motivo: `Quem termina em ${final} costuma ter o nome do pai` });
+  else if (k === 'pai' && paterno.length) r.push({ nome: '', sobrenome: paterno.join(' '), motivo: 'O último sobrenome costuma vir do pai' });
+  else if (k === 'mae' && materno.length) r.push({ nome: '', sobrenome: materno.map(m => m.sobrenome).join(' '), motivo: outros.length ? `${outros.map(m => `${m.sobrenome} vem de ${m.de.map(x => x.nome.split(' ')[0]).join(' e ')}`).join('; ')}, da mesma mãe. A ordem pode ser outra` : 'O primeiro sobrenome costuma vir da mãe' });
   return r;
 }

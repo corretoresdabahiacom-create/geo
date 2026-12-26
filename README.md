@@ -11,6 +11,7 @@ Busca genealógica em várias fontes, leitura de manuscritos por IA e árvore da
 - `src/nomes.ts`, `src/grafias.ts`, `src/vinculo.ts`: comparação de nomes, grafias e cruzamento de registros.
 - `src/familia.ts`, `src/gedcom.ts`, `src/nacionalidade.ts`: árvore, GEDCOM 5.5.1, 7 e X, e regras de nacionalidade com fonte e data.
 - `src/Quadro.tsx`, `src/dicas.ts`: quadro que cresce a partir da pessoa, dicas, tarefas e aviso de caminho de cidadania.
+- `src/sobrenomes.ts`: de onde veio cada sobrenome, irmãos com sobrenomes diferentes e o nome provável de quem falta.
 - `src/prova.ts`: cadeia documental entre antepassado e descendente.
 - `worker/acesso.ts`: segundo fator, sessão e auditoria do painel.
 - Inventário das fontes em `AUDITORIA.md`. Segurança em `docs/SEGURANCA.md`, dados pessoais em `docs/LGPD.md`, incidentes em `docs/INCIDENTES.md`.

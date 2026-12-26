@@ -9,6 +9,8 @@ import { ACERVOS } from '../../src/acervos';
 import { analisar } from '../../src/nacionalidade';
 import { caminhos, dicasDe, paisDe, sugerirGenitor } from '../../src/dicas';
 import { moldarFotos } from '../../src/fotos';
+import { materialDeNomes } from '../../src/Quadro';
+import { analisarSobrenomes, sobrenomesDe } from '../../src/sobrenomes';
 import { acrescentar, aplicar, type Documento, moldarDocumentos, descendentes, juntar, type Laco, linhaDireta, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from '../../src/familia';
 import { provar } from '../../src/prova';
 import { deGedcom, deGedcomX, paraGedcom, paraGedcomX } from '../../src/gedcom';
@@ -237,4 +239,27 @@ describe('sugestão de pai e mãe', () => {
     expect(s({ nome: 'Ana', sobrenome: 'Exemplo Modelo' }, 'pai', d)[0]).toBe('João|Modelo'); expect(s({ nome: 'João', sobrenome: 'Modelo' }, 'pai', d)[0]).toBe('Manuel|Modelo'); expect(s({ nome: 'Carlos', sobrenome: 'Outro' }, 'pai', d)).toEqual(['|Outro']);
   });
   it('só aceita foto que é mesmo imagem', () => expect(moldarFotos({ a: 'data:image/jpeg;base64,AAAA', b: 'data:text/html,<script>', c: 3 })).toEqual({ a: 'data:image/jpeg;base64,AAAA' }));
+});
+
+describe('sobrenomes que mudam entre irmãos', () => {
+  // Caso real relatado, com nomes fictícios: o pai levou um sobrenome da avó, os tios levaram o outro.
+  const eu = pessoa({ id: 'eu', nome: 'Ana', sobrenome: 'Exemplo Lima', viva: 'sim' }), por = (l: Pessoa[], alvo: string, laco: Laco, x: Partial<Pessoa>) => acrescentar(l, l.find(p => p.id === alvo)!, laco, pessoa(x)), de = (l: Pessoa[], id: string) => l.find(p => p.id === id)!;
+  const base = () => { let l = por([eu], 'eu', 'pai', { id: 'p', nome: 'Caio Antônio', sobrenome: 'Ferreira Lima', sexo: 'M', viva: 'sim' }); l = por(l, 'p', 'irmao', { id: 't1', nome: 'Davi', sobrenome: 'Ramos Lima', viva: 'sim' }); return por(l, 'p', 'irmao', { id: 't2', nome: 'Elza', sobrenome: 'Ramos Lima', viva: 'sim' }); };
+  it('junta o que cada irmão levou e sugere a avó antes de ela ser cadastrada', () => {
+    const l = base(), mae = sugerirGenitor(de(l, 'p'), 'mae', [], l)[0]; expect(mae.sobrenome).toBe('Ferreira Ramos'); expect(mae.motivo).toMatch(/Davi e Elza/);
+    expect(sugerirGenitor(de(l, 'p'), 'pai', [], l)[0].sobrenome).toBe('Lima'); expect(analisarSobrenomes([eu, de(l, 'p')], l).map(x => x.texto).join()).toMatch(/irmãos com sobrenomes diferentes.*Ferreira Ramos/);
+    expect(parentesco(de(l, 't1'), eu, l)).toMatch(/^tio/);
+  });
+  it('ao cadastrar a avó, ocupa o lugar que esperava e reconhece a ligação com todos os filhos', () => {
+    const antes = base(), l = por(antes, 'p', 'mae', { nome: 'Flora', sobrenome: 'Ferreira Ramos', sexo: 'F' }), avo = de(l, de(l, 'p').mae); expect(l).toHaveLength(antes.length); expect(avo.nome).toBe('Flora'); expect(de(l, 't1').mae).toBe(avo.id);
+    expect(analisarSobrenomes([de(l, 'p')], l).map(x => x.texto)).toContain('Ferreira, de Caio, vem de Flora Ferreira Ramos.');
+  });
+  it('pergunta quando o sobrenome não vem de ninguém, e acha o que pulou geração', () => {
+    let l = por([eu], 'eu', 'pai', { id: 'p', nome: 'Caio', sobrenome: 'Ferreira Lima', sexo: 'M' }); l = por(l, 'p', 'pai', { id: 'a', nome: 'Beto', sobrenome: 'Lima', sexo: 'M' }); l = por(l, 'p', 'mae', { id: 'm', nome: 'Flora', sobrenome: 'Ramos', sexo: 'F' });
+    const t = () => analisarSobrenomes([de(l, 'p')], l).map(x => `${x.tipo}:${x.texto}`).join(); expect(t()).toMatch(/pergunta:Ferreira, de Caio, não aparece/); l = por(l, 'm', 'pai', { nome: 'Gil', sobrenome: 'Ferreira', sexo: 'M' }); expect(t()).toMatch(/Ferreira, de Caio, pulou uma geração: vem de Gil Ferreira/);
+  });
+  it('lê o sobrenome escrito no campo do nome', () => expect(sobrenomesDe(pessoa({ nome: 'Caio Antônio Ferreira', sobrenome: 'Lima' }))).toEqual(['Ferreira', 'Lima']));
+  it('não manda às IAs nome, data nem lugar de quem pode estar vivo', () => {
+    let l = base(); l = por(l, 'p', 'mae', { nome: 'Flora', sobrenome: 'Ferreira Ramos', sexo: 'F', nascimento: '1900', local: 'Santos, SP', obito: '1980' }); const t = JSON.stringify(materialDeNomes(eu, l)); expect(t).not.toMatch(/Ana|Caio|Davi|Elza/); expect(t).toMatch(/Flora Ferreira Ramos/); expect(t).toMatch(/Pessoa viva, pai/);
+  });
 });
