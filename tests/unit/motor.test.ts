@@ -11,7 +11,7 @@ import { caminhos, dicasDe, paisDe, sugerirGenitor } from '../../src/dicas';
 import { moldarFotos } from '../../src/fotos';
 import { materialDeNomes } from '../../src/Quadro';
 import { analisarSobrenomes, sobrenomesDe } from '../../src/sobrenomes';
-import { acrescentar, aplicar, type Documento, moldarDocumentos, descendentes, juntar, type Laco, linhaDireta, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from '../../src/familia';
+import { acrescentar, aplicar, excluir, ligar, lugaresPara, type Documento, moldarDocumentos, descendentes, juntar, type Laco, linhaDireta, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from '../../src/familia';
 import { provar } from '../../src/prova';
 import { deGedcom, deGedcomX, paraGedcom, paraGedcomX } from '../../src/gedcom';
 import { grafias } from '../../src/grafias';
@@ -237,6 +237,24 @@ describe('sugestão de pai e mãe', () => {
   it('põe na frente o que o documento diz, inclusive os avós, e ignora documento de outra pessoa', () => {
     const c = (nome: string, papel: string) => ({ nome, papel, idade: '', profissao: '', nacionalidade: '', origem: '' }), d = moldarDocumentos([{ id: '1', imagem: 'data:image/jpeg;base64,AA', t: { tipo: 'Certidão', pessoas: [c('Ana Exemplo Modelo', 'principal'), c('João Modelo', 'pai'), c('Rosa Exemplo', 'mae'), c('Manuel Modelo', 'avo_paterno')] } }]);
     expect(s({ nome: 'Ana', sobrenome: 'Exemplo Modelo' }, 'pai', d)[0]).toBe('João|Modelo'); expect(s({ nome: 'João', sobrenome: 'Modelo' }, 'pai', d)[0]).toBe('Manuel|Modelo'); expect(s({ nome: 'Carlos', sobrenome: 'Outro' }, 'pai', d)).toEqual(['|Outro']);
+  });
+  it('sugere quem já está na árvore, o avô de quem é Neto e o palpite do nome repetido', () => {
+    const p = pessoa({ id: 'p', nome: 'Caio', sobrenome: 'Exemplo Lima', pai: 'a' }), neto = (x: Partial<Pessoa>) => pessoa({ id: 'n', nome: 'Beto', sobrenome: 'Teste Lima', pai: 'p', ...x });
+    expect(sugerirGenitor(p, 'pai', [], [p, neto({ sobrenome: 'Lima Neto' })])[0]).toMatchObject({ nome: 'Beto', sobrenome: 'Lima' });
+    const x = sugerirGenitor(p, 'pai', [], [p, neto({})]); expect(x.map(y => `${y.nome}|${y.sobrenome}`)).toEqual(['|Lima', 'Beto|Lima']); expect(x[1].motivo).toMatch(/^Palpite/);
+    expect(sugerirGenitor(p, 'pai', [], [p, neto({ sobrenome: 'Lima Filho' })])).toHaveLength(1); expect(sugerirGenitor(p, 'mae', [], [p, neto({})])).toHaveLength(1);
+    const a = pessoa({ id: 'a', nome: 'Davi', sexo: 'M', conjuges: ['e'] }), e = pessoa({ id: 'e', nome: 'Elza', sobrenome: 'Ramos', sexo: 'F', conjuges: ['a'] });
+    expect(sugerirGenitor(p, 'mae', [], [p, a, e])[0]).toMatchObject({ id: 'e', nome: 'Elza' });
+  });
+  it('muda de lugar quem entrou errado e exclui sem deixar ligação solta', () => {
+    const p = pessoa({ id: 'p', nome: 'Caio', pai: 'a' }), a = pessoa({ id: 'a', nome: 'Beto', sexo: 'M', mae: 'e' }), e = pessoa({ id: 'e', nome: 'Elza', sexo: 'F' }), l = [p, a, e];
+    const vagas = lugaresPara(e, l).map(x => `${x.laco} ${x.alvo.id}`); expect(vagas).toEqual(['mae p']); expect(lugaresPara(p, l).map(x => x.alvo.id)).not.toContain('a');
+    const m = ligar(l, p, 'mae', 'e', true), de = (id: string) => m.find(x => x.id === id)!; expect([de('p').mae, de('a').mae, de('a').conjuges, de('e').conjuges]).toEqual(['e', '', ['e'], ['a']]);
+    const s = excluir(m, 'e'); expect(s).toHaveLength(2); expect(JSON.stringify(s)).not.toContain('"e"');
+  });
+  it('ao ligar, ocupa a vaga sem nome de todos os irmãos', () => {
+    const l = [pessoa({ id: 'p', nome: 'Caio', pai: 'a', mae: 'v' }), pessoa({ id: 'i', nome: 'Davi', pai: 'a', mae: 'v' }), pessoa({ id: 'a', nome: 'Beto', conjuges: ['v'] }), pessoa({ id: 'v', conjuges: ['a'] }), pessoa({ id: 'e', nome: 'Elza' })];
+    const r = ligar(l, l[0], 'mae', 'e'); expect(r.map(x => x.id)).toEqual(['p', 'i', 'a', 'e']); expect([r[0].mae, r[1].mae, r[2].conjuges, r[3].sexo]).toEqual(['e', 'e', ['e'], 'F']);
   });
   it('só aceita foto que é mesmo imagem', () => expect(moldarFotos({ a: 'data:image/jpeg;base64,AAAA', b: 'data:text/html,<script>', c: 3 })).toEqual({ a: 'data:image/jpeg;base64,AAAA' }));
 });

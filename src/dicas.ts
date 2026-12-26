@@ -1,7 +1,7 @@
-import { ancestrais, type Documento, linhaDireta, nomeDe, PARENTES, type Pessoa, podeEstarViva, semNome } from './familia';
+import { ancestrais, descendentes, type Documento, linhaDireta, nomeDe, PARENTES, type Pessoa, podeEstarViva, semNome } from './familia';
 import { analisar, type PaisCidadania, REGRAS } from './nacionalidade';
 import { compararNomes, palavras, semAcento, separar } from './nomes';
-import { linhagem, partesDoSobrenome } from './sobrenomes';
+import { irmaosDe, linhagem, partesDoSobrenome } from './sobrenomes';
 import { type Pais, PAISES } from './tipos';
 import { anoDe } from './vinculo';
 
@@ -54,10 +54,13 @@ export function caminhos(eu: Pessoa, l: Pessoa[]): Caminho[] {
   return r;
 }
 
-export type Sugestao = { nome: string; sobrenome: string; motivo: string };
+/** Com id, é alguém que já está na árvore: basta ligar. */
+export type Sugestao = { nome: string; sobrenome: string; motivo: string; id?: string };
 /** Quem pode ser o pai ou a mãe, pelo que já está neste navegador. Vem primeiro o que um documento diz; o sobrenome é só costume. */
 export function sugerirGenitor(p: Pessoa, k: 'pai' | 'mae', documentos: Documento[], l: Pessoa[] = [p]): Sugestao[] {
   const r: Sugestao[] = [], por = (nome: string, motivo: string) => { const n = nome.trim(); if (palavras(n).length && !r.some(x => semAcento(`${x.nome} ${x.sobrenome}`.trim()) === semAcento(n))) r.push({ ...separar(n), motivo }); };
+  const mapa = new Map(l.map(x => [x.id, x])), outro = mapa.get(p[k === 'pai' ? 'mae' : 'pai']), abaixo = descendentes(p.id, l), sexo = k === 'pai' ? 'M' : 'F';
+  for (const [id, motivo] of [...irmaosDe(p, l).map(i => [i[k], `Já está na árvore como ${k === 'pai' ? 'pai' : 'mãe'} de ${nomeDe(i)}`]), ...(outro?.conjuges ?? []).map(c => [c, `Já está na árvore, casad${k === 'pai' ? 'o' : 'a'} com ${nomeDe(outro!)}`])]) { const x = mapa.get(id); if (x && !semNome(x) && !abaixo.has(id) && (!x.sexo || x.sexo === sexo) && !r.some(y => y.id === id)) r.push({ id, nome: x.nome, sobrenome: x.sobrenome, motivo }); }
   for (const f of p.fontes) { const n = f.ficha[k]; if (n) por(n, `Citado em: ${f.texto || 'documento da ficha'}`); }
   for (const d of documentos) for (const c of d.t.pessoas) {
     const papel = PARENTES[c.papel]?.[k === 'pai' ? 0 : 1]; if (!papel || compararNomes(nomeDe(p), c.nome).valor < .85) continue;
@@ -67,5 +70,12 @@ export function sugerirGenitor(p: Pessoa, k: 'pai' | 'mae', documentos: Document
   if (k === 'pai' && /^(filho|j)/i.test(final)) r.push({ nome: p.nome, sobrenome: paterno.join(' '), motivo: `Quem termina em ${final} costuma ter o nome do pai` });
   else if (k === 'pai' && paterno.length) r.push({ nome: '', sobrenome: paterno.join(' '), motivo: 'O último sobrenome costuma vir do pai' });
   else if (k === 'mae' && materno.length) r.push({ nome: '', sobrenome: materno.map(m => m.sobrenome).join(' '), motivo: outros.length ? `${outros.map(m => `${m.sobrenome} vem de ${m.de.map(x => x.nome.split(' ')[0]).join(' e ')}`).join('; ')}, da mesma mãe. A ordem pode ser outra` : 'O primeiro sobrenome costuma vir da mãe' });
+  // Neto com o nome do avô: é palpite, e o motivo diz isso. Sem o sexo na ficha, vale o fim do nome.
+  const costume = r.at(-1)?.id ? '' : r.at(-1)?.sobrenome ?? '', jaTem = new Set([p, ...l.filter(x => !abaixo.has(x.id))].map(x => palavras(x.nome)[0]));
+  for (const c of l) {
+    const n = palavras(c.nome)[0], fim = partesDoSobrenome(c.sobrenome).final; if (!n || (c.pai !== p.id && c.mae !== p.id) || jaTem.has(n) || /^(filho|j)/i.test(fim) || (c.sexo || (/o$/.test(n) ? 'M' : /a$/.test(n) ? 'F' : '')) !== sexo) continue;
+    if (/^neto$/i.test(fim)) r.unshift({ nome: c.nome, sobrenome: costume, motivo: `${c.nome} termina em Neto: costuma ser o nome de um dos avôs` });
+    else if (r.length < 6) r.push({ nome: c.nome.split(' ')[0], sobrenome: costume, motivo: `Palpite: era costume dar ao neto o nome ${k === 'pai' ? 'do avô' : 'da avó'}, e há ${nomeDe(c)}. Confirme com a família` });
+  }
   return r;
 }

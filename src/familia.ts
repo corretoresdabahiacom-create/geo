@@ -168,9 +168,22 @@ export const baixar = (nome: string, texto: string, tipo = 'text/plain') => { co
 export type Laco = 'pai' | 'mae' | 'conjuge' | 'filho' | 'irmao';
 /** Quadro aberto só para ligar irmãos, à espera do nome. */
 export const semNome = (p?: Pessoa) => !p || !(p.nome || p.sobrenome);
+const casar = (l: Pessoa[], a: string, b: string) => l.map(p => p.id === a && !p.conjuges.includes(b) ? { ...p, conjuges: [...p.conjuges, b] } : p.id === b && !p.conjuges.includes(a) ? { ...p, conjuges: [...p.conjuges, a] } : p);
+/** Desfaz as ligações com filhos e cônjuges. Os pais da própria pessoa continuam com ela. */
+const soltar = (l: Pessoa[], id: string) => l.map(p => ({ ...p, pai: p.pai === id ? '' : p.pai, mae: p.mae === id ? '' : p.mae, conjuges: p.id === id ? [] : p.conjuges.filter(c => c !== id) }));
+export const excluir = (l: Pessoa[], id: string) => soltar(l, id).filter(p => p.id !== id);
+/** Põe quem já está na árvore como pai ou mãe de alguém. Ao mudar de lugar, sai antes de onde estava. */
+export function ligar(l: Pessoa[], alvo: Pessoa, laco: 'pai' | 'mae', id: string, mudar = false): Pessoa[] {
+  const vaga = alvo[laco], outro = alvo[laco === 'pai' ? 'mae' : 'pai'], x = (vaga ? excluir(l, vaga) : l), y = (mudar ? soltar(x, id) : x), irmaos = new Set([alvo.id, ...l.filter(p => vaga && p[laco] === vaga).map(p => p.id)]);
+  const z = y.map(p => irmaos.has(p.id) ? { ...p, [laco]: id } : p.id === id && !p.sexo ? { ...p, sexo: laco === 'pai' ? 'M' as const : 'F' as const } : p); return outro && outro !== id ? casar(z, outro, id) : z;
+}
+/** Quadros vazios em que a pessoa caberia, sem virar antepassada de si mesma. */
+export function lugaresPara(p: Pessoa, l: Pessoa[]): { alvo: Pessoa; laco: 'pai' | 'mae' }[] {
+  const mapa = new Map(l.map(x => [x.id, x])), acima = ancestrais(p.id, mapa);
+  return l.filter(x => !semNome(x) && !acima.has(x.id)).flatMap(alvo => (['pai', 'mae'] as const).filter(k => p.sexo !== (k === 'pai' ? 'F' : 'M') && semNome(mapa.get(alvo[k]))).map(laco => ({ alvo, laco })));
+}
 /** Liga uma pessoa nova a quem já está na árvore. Pai e mãe da mesma pessoa viram casal, e o filho recebe também o cônjuge único. */
 export function acrescentar(l: Pessoa[], alvo: Pessoa, laco: Laco, nova: Pessoa): Pessoa[] {
-  const casar = (x: Pessoa[], a: string, b: string) => x.map(p => p.id === a && !p.conjuges.includes(b) ? { ...p, conjuges: [...p.conjuges, b] } : p.id === b && !p.conjuges.includes(a) ? { ...p, conjuges: [...p.conjuges, a] } : p);
   if (laco === 'conjuge') return casar([...l, nova], alvo.id, nova.id);
   if (laco === 'filho') { const eMae = alvo.sexo === 'F', outro = alvo.conjuges.length === 1 ? alvo.conjuges[0] : ''; return [...l, { ...nova, pai: eMae ? outro : alvo.id, mae: eMae ? alvo.id : outro }]; }
   if (laco === 'irmao') {

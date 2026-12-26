@@ -2,7 +2,7 @@ import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 import { api } from './api';
 import type { Guardar, Procurar } from './App';
 import { cacheGet, cacheSet } from './cache';
-import { ancestrais, baixar, descendentes, type Documento, DOCUMENTOS, type Fonte, fonteVazia, marcos, type Mudanca, nomeDe, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from './familia';
+import { ancestrais, baixar, descendentes, type Documento, DOCUMENTOS, excluir, type Fonte, fonteVazia, marcos, type Mudanca, nomeDe, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from './familia';
 import { Ligacao } from './Ligacao';
 import { consultaDe, Quadro, Rapida, Tarefas } from './Quadro';
 import type { Pais } from './tipos';
@@ -78,8 +78,8 @@ export function Arvore({ pessoas, guardar, procurar, historico, documentos, lerD
     guardar(l.map(p => p.id === edicao.id ? p : edicao.conjuges.includes(p.id) !== p.conjuges.includes(edicao.id) ? { ...p, conjuges: edicao.conjuges.includes(p.id) ? [...p.conjuges, edicao.id] : p.conjuges.filter(c => c !== edicao.id) } : p), `${nova ? 'Incluiu' : 'Alterou'} ${nomeDe(edicao)}`); setEdicao(null);
   }
   function apagar(p: Pessoa) {
-    if (!confirm(`Apagar ${nomeDe(p)} da árvore?`)) return;
-    guardar(pessoas.filter(x => x.id !== p.id).map(x => ({ ...x, pai: x.pai === p.id ? '' : x.pai, mae: x.mae === p.id ? '' : x.mae, conjuges: x.conjuges.filter(c => c !== p.id) })), `Apagou ${nomeDe(p)}`); setEdicao(null);
+    if (!confirm(`Excluir ${nomeDe(p)} da árvore? Os parentes continuam, sem a ligação com esta pessoa. Dá para desfazer no Histórico de alterações.`)) return;
+    guardar(excluir(pessoas, p.id), `Excluiu ${nomeDe(p)}`); setEdicao(null);
   }
   function exportar(formato: string) {
     if (formato === 'copia') return baixar('arvore-completa.ged', paraGedcom(pessoas)); const l = semVivos(pessoas);
@@ -122,12 +122,12 @@ export function Arvore({ pessoas, guardar, procurar, historico, documentos, lerD
       <label className="larga">Notas<textarea rows={3} value={E.notas} onChange={e => muda({ notas: e.target.value })} /></label>
       <div className="acoes larga"><button>Salvar</button>
         {(E.sobrenome || E.nome) && <button type="button" onClick={() => procurar(consultaDe(E, mapa))}>Procurar registros</button>}
-        <button type="button" className="link" onClick={() => setEdicao(null)}>Fechar</button>{mapa.has(E.id) && <button type="button" className="link" onClick={() => apagar(E)}>Apagar</button>}</div>
+        <button type="button" className="link" onClick={() => setEdicao(null)}>Fechar</button>{mapa.has(E.id) && <button type="button" className="link" onClick={() => apagar(E)}>Excluir da árvore</button>}</div>
     </form>}
     {inicio ? <><div className="filtros"><label>Pessoa central<select value={inicio.id} onChange={e => setRaiz(e.target.value)}>{pessoas.map(p => <option key={p.id} value={p.id}>{nomeDe(p)}</option>)}</select></label>
       <label>Ver como<select value={vista} onChange={e => setVista(e.target.value as Vista)}>{Object.entries(VISTAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label></div>
       {mapa.get(comparada) && comparada !== inicio.id && <p className="aviso-linha">{(g => g ? `${nomeDe(mapa.get(comparada)!)} é ${g} de ${nomeDe(inicio)}.` : `Não há parentesco registrado entre ${nomeDe(mapa.get(comparada)!)} e ${nomeDe(inicio)}. Sobrenome igual não basta.`)(parentesco(mapa.get(comparada)!, inicio, pessoas))}</p>}
-      {vista === 'quadro' && <Quadro documentos={documentos} lerDocumento={lerDocumento} pessoas={pessoas} guardar={guardar} procurar={procurar} eu={eu} souEu={souEu} foco={inicio} focar={setRaiz} ficha={ficha} cidadania={cidadania} />}
+      {vista === 'quadro' && <Quadro documentos={documentos} lerDocumento={lerDocumento} pessoas={pessoas} guardar={guardar} procurar={procurar} eu={eu} souEu={souEu} foco={inicio} focar={setRaiz} ficha={ficha} apagar={apagar} cidadania={cidadania} />}
       {vista === 'tarefas' && <Tarefas pessoas={pessoas} eu={eu ?? inicio} procurar={procurar} ficha={ficha} />}
       {(vista === 'ascendente' || vista === 'descendente') && <ul className="ramos">{ramo(inicio, 'início', [inicio.id], vista === 'ascendente')}</ul>}
       {vista === 'prova' && <Ligacao pessoas={pessoas} pessoa={inicio} procurar={procurar} />}
