@@ -2,7 +2,7 @@ import { ancestrais, descendentes, type Documento, linhaDireta, nomeDe, PARENTES
 import { analisar, type PaisCidadania, REGRAS } from './nacionalidade';
 import { compararNomes, palavras, semAcento, separar } from './nomes';
 import { irmaosDe, linhagem, partesDoSobrenome } from './sobrenomes';
-import { type Pais, PAISES } from './tipos';
+import { type Pais, PAISES, type Registro } from './tipos';
 import { anoDe } from './vinculo';
 
 export type Acao = 'pai' | 'mae' | 'ficha' | 'procurar';
@@ -56,6 +56,19 @@ export function caminhos(eu: Pessoa, l: Pessoa[]): Caminho[] {
 
 /** Com id, é alguém que já está na árvore: basta ligar. */
 export type Sugestao = { nome: string; sobrenome: string; motivo: string; id?: string };
+export type Possivel = { alvo: Pessoa; laco: 'pai' | 'mae' | 'conjuge'; s: Sugestao };
+/** Parentes que podem preencher os quadros vazios em volta destas pessoas. Primeiro o que a árvore, um documento ou um registro cita; depois os palpites; por fim, quem só tem sobrenome provável. */
+export function possiveisParentes(alvos: Pessoa[], l: Pessoa[], documentos: Documento[], registros: (p: Pessoa) => Registro[], porQuadro = 3): Possivel[] {
+  const mapa = new Map(l.map(p => [p.id, p])), r: Possivel[] = [], ordem = (s: Sugestao) => !s.nome ? 2 : s.motivo.startsWith('Palpite') ? 1 : 0, vazio = (id: string) => semNome(mapa.get(id));
+  for (const alvo of alvos) for (const laco of ['pai', 'mae', 'conjuge'] as const) {
+    if (semNome(alvo) || (laco === 'conjuge' ? alvo.conjuges.some(c => !vazio(c)) : !vazio(alvo[laco]))) continue;
+    const s = laco === 'conjuge' ? [] : sugerirGenitor(alvo, laco, documentos, l);
+    for (const x of registros(alvo)) { const n = x.pessoa?.[laco]?.trim(); if (n && palavras(n).length && !s.some(y => semAcento(`${y.nome} ${y.sobrenome}`.trim()) === semAcento(n))) s.push({ ...separar(n), motivo: `Citado em: ${x.titulo}, ${x.instituicao}. Pode ser homônimo: confira` }); }
+    const comNome = s.filter(x => x.nome).sort((a, b) => ordem(a) - ordem(b)); r.push(...(comNome.length ? comNome : s).slice(0, porQuadro).map(s => ({ alvo, laco, s })));
+  }
+  return r.sort((a, b) => ordem(a.s) - ordem(b.s));
+}
+
 /** Quem pode ser o pai ou a mãe, pelo que já está neste navegador. Vem primeiro o que um documento diz; o sobrenome é só costume. */
 export function sugerirGenitor(p: Pessoa, k: 'pai' | 'mae', documentos: Documento[], l: Pessoa[] = [p]): Sugestao[] {
   const r: Sugestao[] = [], por = (nome: string, motivo: string) => { const n = nome.trim(); if (palavras(n).length && !r.some(x => semAcento(`${x.nome} ${x.sobrenome}`.trim()) === semAcento(n))) r.push({ ...separar(n), motivo }); };

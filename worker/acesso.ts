@@ -1,3 +1,4 @@
+import { DOIS_FATORES } from '../src/doisFatores';
 import type { D1 } from './painel';
 
 /** Acesso ao painel: conta do Firebase de quem administra, já com autenticador, mais a senha do painel. Sessão curta em cookie e trilha de auditoria. */
@@ -48,7 +49,7 @@ export async function entrar(req: Request, env: Segredo, ip: string, b: { senha?
   const { DB: db } = env, origem = await origemDe(ip, env.ADMIN_TOKEN), agora = new Date();
   const conta = await contaDoLogin(b.login), dono = !!conta?.confirmado && await igual(conta.email, env.ADMIN_EMAIL.trim().toLowerCase());
   if (!dono) { await auditar(db, origem, 'conta_recusada'); return { erro: 'Esta conta não administra o site. Saia, em Conta, e entre com o e-mail de quem administra.', status: 401 }; }
-  if (!conta.fator) return { erro: 'Para abrir o painel, saia, em Conta, e entre de novo com o código do autenticador.', status: 401 };
+  if (DOIS_FATORES && !conta.fator) return { erro: 'Para abrir o painel, saia, em Conta, e entre de novo com o código do autenticador.', status: 401 };
   // Grava antes de conferir e conta até a própria linha: tentativas simultâneas não furam o bloqueio.
   const eu = (await auditar(db, origem, 'tentativa'))!.id;
   const antes = await db.prepare(`SELECT COUNT(*) n, MAX(quando) ultima FROM auditoria WHERE origem = ?1 AND acao = 'tentativa' AND id < ?2 AND quando > ?3 AND id > COALESCE((SELECT MAX(id) FROM auditoria WHERE origem = ?1 AND acao = 'entrou'), 0)`)

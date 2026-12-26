@@ -7,7 +7,7 @@ import { CONECTORES } from '../../worker/conectores';
 import { podeEstarViva as registroVivo } from '../../worker/conectores/base';
 import { ACERVOS } from '../../src/acervos';
 import { analisar } from '../../src/nacionalidade';
-import { caminhos, dicasDe, paisDe, sugerirGenitor } from '../../src/dicas';
+import { caminhos, dicasDe, paisDe, possiveisParentes, sugerirGenitor } from '../../src/dicas';
 import { moldarFotos } from '../../src/fotos';
 import { materialDeNomes } from '../../src/Quadro';
 import { analisarSobrenomes, sobrenomesDe } from '../../src/sobrenomes';
@@ -245,6 +245,11 @@ describe('sugestão de pai e mãe', () => {
     expect(sugerirGenitor(p, 'pai', [], [p, neto({ sobrenome: 'Lima Filho' })])).toHaveLength(1); expect(sugerirGenitor(p, 'mae', [], [p, neto({})])).toHaveLength(1);
     const a = pessoa({ id: 'a', nome: 'Davi', sexo: 'M', conjuges: ['e'] }), e = pessoa({ id: 'e', nome: 'Elza', sobrenome: 'Ramos', sexo: 'F', conjuges: ['a'] });
     expect(sugerirGenitor(p, 'mae', [], [p, a, e])[0]).toMatchObject({ id: 'e', nome: 'Elza' });
+  });
+  it('reúne os possíveis parentes dos quadros vazios, com o que os registros citam na frente do sobrenome', () => {
+    const p = pessoa({ id: 'p', nome: 'Caio', sobrenome: 'Exemplo Lima', mae: 'm' }), m = pessoa({ id: 'm', nome: 'Elza', sobrenome: 'Ramos Teste', sexo: 'F' }), reg = { titulo: 'Assento', instituicao: 'Arquivo', url: 'https://x.com/1', pessoa: { nome: 'Caio Exemplo Lima', pai: 'Davi Lima', mae: 'Outra', conjuge: 'Flora Dias' } } as Registro;
+    const r = possiveisParentes([p, m], [p, m], [], x => x.id === 'p' ? [reg] : []).map(x => `${x.laco} de ${x.alvo.id}: ${x.s.nome}|${x.s.sobrenome}`);
+    expect(r).toEqual(['pai de p: Davi|Lima', 'conjuge de p: Flora|Dias', 'pai de m: Caio|Teste', 'mae de m: |Ramos']);
   });
   it('muda de lugar quem entrou errado e exclui sem deixar ligação solta', () => {
     const p = pessoa({ id: 'p', nome: 'Caio', pai: 'a' }), a = pessoa({ id: 'a', nome: 'Beto', sexo: 'M', mae: 'e' }), e = pessoa({ id: 'e', nome: 'Elza', sexo: 'F' }), l = [p, a, e];

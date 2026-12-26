@@ -2,6 +2,7 @@ import { type FormEvent, type MutableRefObject, type ReactNode, useEffect, useRe
 import { createUserWithEmailAndPassword, deleteUser, multiFactor, type MultiFactorResolver, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, TotpMultiFactorGenerator, type TotpSecret, type User } from 'firebase/auth';
 import qrcode from 'qrcode-generator';
 import { Codigo } from './Codigo';
+import { DOIS_FATORES } from './doisFatores';
 import { pedidoDeCodigo, responder } from './fator';
 import { auth } from './firebase';
 import { Legal } from './Legal';
@@ -97,7 +98,7 @@ export default function Entrada({ children }: { children: ReactNode }) {
   useEffect(() => { if (user !== undefined) fimDaAbertura(); }, [user]);
   if (user === undefined) return null;
   const falta = !user ? <Acesso criando={criando} criada={() => setUser(auth.currentUser)} /> : !user.emailVerified ? <ConfirmarEmail user={user} conferido={redesenhar} />
-    : !multiFactor(user).enrolledFactors.length && !semFator ? <Autenticador user={user} pronto={redesenhar} seguir={() => setSemFator(true)} /> : null;
+    : DOIS_FATORES && !multiFactor(user).enrolledFactors.length && !semFator ? <Autenticador user={user} pronto={redesenhar} seguir={() => setSemFator(true)} /> : null;
   if (!falta) return <>{children}</>;
   return (<div className={legal ? 'folha' : 'folha entrada'}><header><Marca /><h1>GeneaBrasil AI</h1><p className="lema">Livro de assentos, sobrenomes e parentescos</p></header>
     <main><div hidden={legal}>{falta}</div>{legal && <Legal />}</main>

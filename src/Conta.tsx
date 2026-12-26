@@ -3,6 +3,7 @@ import { multiFactor, signOut, updatePassword, type User } from 'firebase/auth';
 import { cacheSet } from './cache';
 import { auth } from './firebase';
 import { Codigo } from './Codigo';
+import { DOIS_FATORES } from './doisFatores';
 import { confirmarIdentidade } from './fator';
 import { listOrgs, type Org } from './orgs';
 import { LIMITS, usage } from './quota';
@@ -24,10 +25,10 @@ function Seguranca({ user }: { user: User }) {
   }
   return (<form className="card" onSubmit={trocar}><h3>Segurança</h3><p className="muted">Último acesso com senha: {new Date(user.metadata.lastSignInTime ?? '').toLocaleString('pt-BR')}. Não reconhece? Troque a senha: isso encerra as sessões nos outros aparelhos.</p>
     <label>Senha atual<input type="password" autoComplete="current-password" value={atual} onChange={e => setAtual(e.target.value)} required /></label>
-    {fator ? <Codigo valor={codigo} mudar={setCodigo} obrigatorio={false} /> : <p className="nota">O autenticador ainda não está ligado nesta conta.</p>}
+    {fator ? <Codigo valor={codigo} mudar={setCodigo} obrigatorio={false} /> : DOIS_FATORES && <p className="nota">O autenticador ainda não está ligado nesta conta.</p>}
     <label>Senha nova ({MINIMO} caracteres ou mais)<input type="password" autoComplete="new-password" minLength={MINIMO} value={nova} onChange={e => setNova(e.target.value)} required /></label>
     {err && <p role="alert" className="err">{err}</p>}{msg && <p role="status">{msg}</p>}
-    <button>Trocar senha</button> {fator && <button type="button" className="link" onClick={trocarAutenticador}>Trocar de autenticador</button>}<p className="nota">Para excluir a conta, use o botão vermelho no rodapé.</p></form>);
+    <button>Trocar senha</button> {DOIS_FATORES && fator && <button type="button" className="link" onClick={trocarAutenticador}>Trocar de autenticador</button>}<p className="nota">Para excluir a conta, use o botão vermelho no rodapé.</p></form>);
 }
 
 function Dashboard({ user }: { user: User }) {
