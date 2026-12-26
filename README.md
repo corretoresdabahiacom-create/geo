@@ -6,7 +6,7 @@ Busca genealógica em várias fontes, leitura de manuscritos por IA e árvore da
 - `worker/conectores/`: um adaptador por fonte. Para acrescentar uma fonte, crie um objeto `Conector` e inclua em `ABERTOS` ou `COM_CHAVE`.
 - `worker/painel.ts`: saúde, ligar e desligar fontes (D1). `worker/ia.ts`: Workers AI para todos; Claude só para quem administra.
 - `src/nomes.ts`, `src/grafias.ts`, `src/vinculo.ts`: comparação de nomes, grafias e cruzamento de registros.
-- `src/familia.ts`, `src/gedcom.ts`, `src/cidadania.ts`: árvore, GEDCOM 5.5.1, 7 e X, e regras de nacionalidade com fonte e data.
+- `src/familia.ts`, `src/gedcom.ts`, `src/nacionalidade.ts`: árvore, GEDCOM 5.5.1, 7 e X, e regras de nacionalidade com fonte e data.
 - Inventário das fontes em `AUDITORIA.md`.
 
 ## Segredos (nunca no código)

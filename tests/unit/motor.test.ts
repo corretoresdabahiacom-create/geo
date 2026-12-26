@@ -6,7 +6,7 @@ import { dataWiki } from '../../worker/conectores/abertos';
 import { CONECTORES } from '../../worker/conectores';
 import { podeEstarViva as registroVivo } from '../../worker/conectores/base';
 import { ACERVOS } from '../../src/acervos';
-import { analisar } from '../../src/cidadania';
+import { analisar } from '../../src/nacionalidade';
 import { aplicar, descendentes, linhaDireta, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from '../../src/familia';
 import { deGedcom, deGedcomX, paraGedcom, paraGedcomX } from '../../src/gedcom';
 import { grafias } from '../../src/grafias';

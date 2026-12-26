@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ancestrais, linhaDireta, nomeDe, type Pessoa } from './familia';
-import { analisar, CONSULTADO_EM, nomeGeracao, type PaisCidadania, REGRAS } from './cidadania';
+import { analisar, CONSULTADO_EM, nomeGeracao, type PaisCidadania, REGRAS } from './nacionalidade';
 
 const ROTULO = { contra: 'Obstáculo', verificar: 'Verificar', favor: 'A favor' };
 export function Cidadania({ pessoas }: { pessoas: Pessoa[] }) {
