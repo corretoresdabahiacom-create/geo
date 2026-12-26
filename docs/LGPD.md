@@ -11,7 +11,7 @@
 | Chaves de IA | Uso por quem administra | Não é dado pessoal | D1, cifradas com AES-GCM; a senha do cofre é segredo do Cloudflare | Até apagar | Cada chave só vai à própria empresa | Configurações → Apagar chave |
 | IP | Limites e segurança | Legítimo interesse (art. 7º, IX) | Memória | Minutos | Cloudflare | Expira |
 | Código derivado do IP | Auditoria do painel | Legítimo interesse | D1 | 180 dias | Ninguém | Automático no login seguinte |
-| E-mail, senha cifrada, datas de acesso | Conta | Execução de contrato | Firebase Auth | Até excluir a conta | Google | Conta → Excluir |
+| E-mail, senha cifrada, chave do autenticador, datas de acesso | Conta | Execução de contrato | Firebase Auth | Até excluir a conta | Google | Conta → Excluir |
 | E-mail e papel do membro, convites | Equipe | Execução de contrato | Firestore | Até sair, revogar ou excluir | Membros da organização | Sair ou excluir |
 | E-mail e texto do pedido de titular | Atender direitos | Obrigação legal (art. 7º, II) | D1 | A definir com o jurídico | Quem administra | Manual |
 | Pessoas em registros históricos | Pesquisa histórica | Legítimo interesse | Não é gravado | Cache de até 1 dia | Quem pesquisa | Pedido de oposição |

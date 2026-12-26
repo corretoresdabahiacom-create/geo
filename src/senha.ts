@@ -16,5 +16,6 @@ export function mensagemDaConta(e: unknown): string {
   if (c === 'auth/network-request-failed' || c === 'unavailable') return 'Sem conexão. Verifique a internet e tente de novo.';
   if (c === 'auth/weak-password' || c === 'auth/password-does-not-meet-requirements') return `Use uma senha com pelo menos ${MINIMO} caracteres.`;
   if (c === 'permission-denied') return 'Sem permissão para isso. Saia e entre de novo; se continuar, fale com quem administra.';
+  if (c === 'auth/invalid-verification-code' || c === 'auth/totp-challenge-timeout') return 'Código errado ou vencido. Espere o próximo e tente de novo.';
   return c.startsWith('auth/') ? 'Não foi possível realizar o acesso. Verifique suas informações ou utilize a recuperação de senha.' : e instanceof Error && !c ? e.message : 'Não foi possível concluir. Tente de novo.';
 }

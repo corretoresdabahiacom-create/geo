@@ -12,7 +12,7 @@ APROVADO só quando houve teste executado.
 | Recuperação de conta | PARCIAL | Mensagem única; tokens de uso único são do Firebase | Testar no projeto real |
 | Sessões | APROVADO no emulador | 30 dias no servidor; trocar a senha derruba a antiga; painel com 1 hora e revogação | Lista de aparelhos da conta exige servidor com Admin SDK |
 | MFA do painel | APROVADO | TOTP do RFC 6238, código de uso único, 30 envios simultâneos abrem 1 sessão | Rodar `npm run painel` |
-| MFA das contas | NÃO IMPLEMENTADO | | Exige ativar o Identity Platform no projeto |
+| MFA das contas | PARCIAL | Tela de QR Code e código antes do aplicativo, testada com servidor simulado que confere os códigos | Ligar o Identity Platform e o TOTP no projeto. Até lá o site deixa entrar só com senha |
 | APIs | APROVADO | `tests/unit/ataques.test.ts` e 440 pedidos hostis simultâneos no servidor local | |
 | Cabeçalhos HTTP | APROVADO | `public/_headers`, sem violação de CSP no navegador | |
 | Segredos | APROVADO | Histórico do Git verificado; a única chave é a web do Firebase, pública por natureza | |
@@ -50,6 +50,7 @@ APROVADO só quando houve teste executado.
 - O bloqueio de força bruta das contas é o do Firebase.
 - Quem tiver acesso à conta Cloudflare pode publicar código que abra o cofre das IAs. Crie chaves só para este site, com teto de gasto no fornecedor.
 - Um documento pode trazer texto que tenta dar ordens à IA. As respostas são só texto mostrado como hipótese, registros inexistentes são descartados e nada é gravado sem a pessoa.
+- A entrada obrigatória é da tela: a API de busca continua respondendo sem conta, com limite de uso, e só devolve registros públicos. Depois de ligar o TOTP, exigir `sign_in_second_factor` nas regras do Firestore fecha o caminho de quem contornar a tela.
 - Não houve teste de invasão por terceiro independente.
 
 ## Manutenção

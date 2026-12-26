@@ -5,15 +5,6 @@ import { mensagemDaConta } from './senha';
 import { Invite, Member, Role, acceptInvite, inviteMember, listMembers, listMyInvites, listOrgInvites,
   removeMember, revokeInvite, setRole } from './members';
 
-export function VerifyBanner({ user }: { user: User }) {
-  const [m, setM] = useState('');
-  return (<div className="card"><b>Confirme seu e-mail</b>
-    <p className="muted">Necessário para aceitar convites.</p>
-    <button onClick={() => sendEmailVerification(user).then(() => setM('E-mail reenviado.'), x => setM(mensagemDaConta(x)))}>Reenviar e-mail</button>
-    <button onClick={async () => { await user.reload(); await user.getIdToken(true); location.reload(); }}>Já confirmei</button>
-    {m && <p className="muted">{m}</p>}</div>);
-}
-
 export function Team({ org, user }: { org: Org; user: User }) {
   const canManage = org.role === 'owner' || org.role === 'admin';
   const [members, setMembers] = useState<Member[]>([]); const [invites, setInvites] = useState<Invite[]>([]);

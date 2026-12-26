@@ -6,6 +6,7 @@ import { Cidadania } from './Cidadania';
 import { Fontes } from './Fontes';
 import { Privacidade } from './Privacidade';
 import { Legal } from './Legal';
+import { Marca } from './Marca';
 import { Configuracoes } from './Configuracoes';
 import { type Documento, gravarArvore, gravarDocumentos, juntar, lerArvore, lerDocumentos, lerHistorico, type Mudanca, nomeDe, type Pessoa, pessoaVazia } from './familia';
 import { CAMPOS_CONSULTA, type Consulta, type Registro, type Tipo } from './tipos';
@@ -36,6 +37,7 @@ export function App() {
 
   return (<div className="folha">
     <header>
+      <Marca />
       <h1>GeneaBrasil AI</h1>
       <p className="lema">Livro de assentos, sobrenomes e parentescos</p>
       <nav aria-label="Seções">{(Object.keys(ABAS) as (keyof typeof ABAS)[]).map(a => <button key={a} aria-current={a === aba ? 'page' : undefined} onClick={() => { setAba(a); setAviso(''); }}>{ABAS[a]}</button>)}</nav>

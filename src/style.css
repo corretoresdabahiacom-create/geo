@@ -163,3 +163,39 @@ html[data-estilo=azulejo][data-modo=escuro] .folha{background-blend-mode:multipl
 @media(max-width:44rem){html[data-estilo=azulejo] .folha{border-width:32px 0;background-size:32px 32px,32px 32px,auto}html[data-estilo=cartorio] .folha{padding-left:2.6rem}[data-estilo=cartorio] nav{border-bottom:0;gap:.3rem}[data-estilo=cartorio] nav button{border-bottom:1px solid var(--linha);border-radius:3px}}
 /* No papel, sempre tinta escura. */
 @media print{html[data-estilo][data-modo]{--tinta:#111;--desbotada:#333;--lacre:#111;--linha:#888;--papel:#fff;--mesa:#fff;--mesa2:#fff;--campo:#fff;--bom:#111;--medio:#111;--ruim:#111}html .folha{background:none!important;border:0!important;box-shadow:none!important}}
+
+/* O navio ao fundo de todas as telas, com sombra na cor de cada estilo. */
+body{min-height:100vh;background:none}html{background:var(--mesa)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(160deg,var(--luz),#0000 45%,var(--sombra)),url(/navio.webp) 50% 28%/cover var(--mesa)}
+:root{--luz:#c2571f8c;--sombra:#3b0d12e6}
+[data-modo=escuro]{--luz:#12061ad9;--sombra:#050309f2}
+[data-estilo=cartorio][data-modo=claro]{--luz:#2f6b5c99;--sombra:#8a1f2ab3}[data-estilo=cartorio][data-modo=escuro]{--luz:#101c45d9;--sombra:#3d0f1fe6}
+[data-estilo=azulejo][data-modo=claro]{--luz:#1d4a9e99;--sombra:#d9962bb3}[data-estilo=azulejo][data-modo=escuro]{--luz:#0b1c4ed9;--sombra:#5c3a05d9}
+[data-estilo=leitura][data-modo=claro]{--luz:#0f5b46a6;--sombra:#0b3a4dcc}[data-estilo=leitura][data-modo=escuro]{--luz:#06241bd9;--sombra:#04141ce6}
+
+/* Entrada: a folha fica à direita e deixa o navio à vista. */
+.entrada{max-width:34rem;margin:clamp(1.5rem,7vh,5rem) clamp(1rem,9vw,10rem) 2rem auto;animation:chegar .5s ease-out}
+.entrada h1{font-size:clamp(2.2rem,6vw,3rem)}.entrada footer{margin-top:1rem}.entrada .acoes{align-items:center}
+.qr{display:block;width:min(100%,15rem);margin:1rem auto;background:#fff;image-rendering:pixelated;animation:chegar .5s ease-out}code{overflow-wrap:anywhere}
+
+/* Ícone: a árvore se desenha, do antepassado aos descendentes. */
+.marca{width:4.2rem;height:4.2rem;overflow:visible}.marca rect{fill:#7a3b1d;transform-origin:center;animation:selar .5s cubic-bezier(.3,1.6,.6,1) both}
+.marca path{stroke:#fbf7f0;stroke-width:4;fill:none;stroke-linecap:round;stroke-dasharray:24;animation:desenhar .4s ease-out .4s both}.marca path:nth-of-type(2){animation-delay:.75s}.marca path:nth-of-type(3){animation-delay:1.1s}
+header .marca{transition:rotate .3s,scale .3s}header .marca:hover{rotate:-6deg;scale:1.1}
+#abertura{position:fixed;inset:0;z-index:9;display:grid;place-items:center;transition:opacity .35s,scale .35s}#abertura.saindo{opacity:0;scale:1.25;pointer-events:none}
+#abertura .marca{width:min(34vw,9rem);height:auto;filter:drop-shadow(0 12px 24px #000a);animation:navegar 2.6s ease-in-out 1.6s infinite}
+@keyframes selar{from{scale:.2;rotate:-25deg;opacity:0}}@keyframes desenhar{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes navegar{50%{transform:translateY(-8px) rotate(3deg)}}@keyframes chegar{from{opacity:0;translate:0 14px}}
+
+/* Todo botão responde ao toque. translate e scale não brigam com o transform do lacre. */
+button,.arquivo{transition:translate .16s,scale .16s,background-color .2s,color .2s,box-shadow .2s,filter .2s}
+button:not(:disabled):hover,.arquivo:hover{translate:0 -2px}button:not(:disabled):active,.arquivo:active{translate:0 1px;scale:.95}
+button:not(.link,.lacre,nav *):not(:disabled):hover,.arquivo:hover{box-shadow:0 5px 12px #0005}
+button:disabled{animation:esperar 1.1s ease-in-out infinite}@keyframes esperar{50%{opacity:.35}}
+summary::before,.opcao .amostra{transition:rotate .25s,scale .2s}summary:hover::before{scale:1.3}details[open]>summary::before{rotate:90deg}.opcao:hover .amostra{scale:1.08}
+@media(max-width:44rem){.folha{margin:5.5rem .4rem 3rem}.entrada{margin:clamp(5.5rem,24vh,12rem) .4rem 2rem}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{body::before,.marca{display:none}.folha{margin:0}}
+#abertura:not(.saindo)~#root{visibility:hidden}
+html[data-estilo] .folha.entrada{max-width:34rem}.entrada main{margin-top:1.2rem}html[data-estilo=cartorio] .entrada h1{font-size:clamp(1.6rem,5vw,2.2rem)}
+@media(max-width:44rem){html[data-estilo] h1{font-size:clamp(1.7rem,9.4vw,3rem)}}
