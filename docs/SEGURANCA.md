@@ -11,8 +11,8 @@ APROVADO só quando houve teste executado.
 | Senhas | PARCIAL | Hash feito pelo Firebase; 12 caracteres e checagem de vazamento na tela, testadas | Exigir 12 no console: a tela pode ser contornada, e o servidor hoje aceita 6 |
 | Recuperação de conta | PARCIAL | Mensagem única; tokens de uso único são do Firebase | Testar no projeto real |
 | Sessões | APROVADO no emulador | 30 dias no servidor; trocar a senha derruba a antiga; painel com 1 hora e revogação | Lista de aparelhos da conta exige servidor com Admin SDK |
-| Acesso ao painel | APROVADO em teste local | Exige login do Firebase da conta administradora, com e-mail confirmado e autenticador, mais a senha do painel. Assinatura, projeto e prazo conferidos no servidor; 14 logins falsos recusados | O e-mail fica no segredo `ADMIN_EMAIL`, fora do código |
-| MFA das contas | PARCIAL | Tela de QR Code e código antes do aplicativo, testada com servidor simulado que confere os códigos | TOTP ligado no projeto em 26/12/2026, sem faturamento. Falta o primeiro cadastro real |
+| Acesso ao painel | APROVADO em teste local | Exige login do Firebase da conta administradora, com e-mail confirmado, mais a senha do painel. O autenticador está desligado (ver MFA das contas). Assinatura, projeto e prazo conferidos no servidor; 14 logins falsos recusados | O e-mail fica no segredo `ADMIN_EMAIL`, fora do código |
+| MFA das contas | DESLIGADO a pedido, em 26/12/2026 | O dono do site pediu para desligar por enquanto. O código continua pronto, com testes | Risco aceito: quem descobrir a senha entra na conta. Para religar: `DOIS_FATORES = true` em `src/doisFatores.ts`, publicar, e `state: ENABLED` em `mfa.providerConfigs` no projeto |
 | APIs | APROVADO | `tests/unit/ataques.test.ts` e 440 pedidos hostis simultâneos no servidor local | |
 | Cabeçalhos HTTP | APROVADO | `public/_headers`, sem violação de CSP no navegador | |
 | Segredos | APROVADO | Histórico do Git verificado; a única chave é a web do Firebase, pública por natureza | |

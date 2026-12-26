@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ACERVOS } from './acervos';
 import type { Guardar, Procurar } from './App';
 import { Analise } from './Analise';
 import { fluxo } from './api';
@@ -10,7 +11,7 @@ import { Icone } from './Icone';
 import { Janela } from './Janela';
 import { palavras, semAcento, separar } from './nomes';
 import { analisarSobrenomes, irmaosDe, linhagem, partesDoSobrenome, sobrenomesDe } from './sobrenomes';
-import { PAISES, type Pais, type Registro } from './tipos';
+import { type Consulta, PAISES, type Pais, type Registro } from './tipos';
 import { anoDe, comparar, NIVEIS as GRAUS } from './vinculo';
 
 type Props = { documentos: Documento[]; lerDocumento: () => void; pessoas: Pessoa[]; guardar: Guardar; procurar: Procurar; eu?: Pessoa; souEu: (id: string) => void; foco: Pessoa; focar: (id: string) => void; ficha: (p: Pessoa) => void; apagar: (p: Pessoa) => void; cidadania: (pais: Pais, eu: string, origem: string) => void };
@@ -21,6 +22,24 @@ const primeiro = (p: Pessoa) => p.nome.split(' ')[0] || nomeDe(p);
 const iniciais = (p: Pessoa) => [p.nome, p.sobrenome].map(x => (palavras(x)[0] ?? x.trim())[0] ?? '').join('').toUpperCase() || '?';
 const datas = (p: Pessoa, l: Pessoa[]) => { const n = anoDe(p.nascimento), o = anoDe(p.obito), g = (r: string) => r + (p.sexo === 'M' ? 'o' : p.sexo === 'F' ? 'a' : 'o(a)'); return o ? `${n ?? '?'}–${o}` : podeEstarViva(p, l) ? n ? `${n}` : g('viv') : n ? `${n}–?` : g('falecid'); };
 export const consultaDe = (p: Pessoa, mapa: Map<string, Pessoa>) => { const n = anoDe(p.nascimento); return { nome: p.nome, sobrenome: p.sobrenome, lugar: p.local.split(',')[0], de: n ? String(n - 3) : '', ate: n ? String(n + 3) : '', pai: mapa.get(p.pai)?.nome ?? '', mae: mapa.get(p.mae)?.nome ?? '' }; };
+
+/** O FamilySearch não libera a consulta por aqui sem contrato: o link abre lá com os campos já preenchidos. */
+const NoFamilySearch = ({ p, mapa }: { p: Pessoa; mapa: Map<string, Pessoa> }) => <p><a href={(ACERVOS[0].url as (c: Consulta) => string)({ ...consultaDe(p, mapa), conjuge: mapa.get(p.conjuges[0])?.nome ?? '' } as Consulta)} target="_blank" rel="noreferrer">Procurar {nomeDe(p)} no FamilySearch</a><small className="nota"> É grátis, com cadastro, e os registros de lá costumam citar pais e cônjuge.</small></p>;
+
+/** Enquanto a pessoa preenche, mostra registros que podem ser de quem está sendo cadastrado. Só de falecidos. */
+function Semelhantes({ p, usar }: { p: Pessoa; usar: (r: Registro) => void }) {
+  const [l, setL] = useState<Registro[]>([]), [estado, setEstado] = useState(''), completo = p.nome.trim().length > 1 && p.sobrenome.trim().length > 1, viva = podeEstarViva(p, []);
+  useEffect(() => {
+    setL([]); setEstado(''); if (!completo || viva) return; let vivo = true; const mapa = new Map<string, Pessoa>(), minha = fichaDe(p, mapa);
+    const t = setTimeout(() => { setEstado('Procurando nas fontes públicas…');
+      fluxo(`buscar?${new URLSearchParams(Object.entries(consultaDe(p, mapa)).filter(([, v]) => v))}`, e => { const bons = (e.registros ?? []).filter(x => x.pessoa && ['forte', 'possivel'].includes(comparar(minha, x.pessoa).nivel)); if (vivo && bons.length) setL(a => [...a, ...bons].slice(0, 5)); })
+        .then(() => vivo && setEstado('ok'), () => vivo && setEstado('As fontes públicas não responderam agora.')); }, 1200);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [p.nome, p.sobrenome, p.nascimento, viva]);
+  if (!completo || p.viva === 'sim') return null;
+  return (<div className="sugestoes">{l.length > 0 && <><p role="status"><b>Encontramos possíveis parentes.</b> Se for a mesma pessoa, toque para completar a ficha:</p>{l.map(x => <button type="button" key={x.url} onClick={() => usar(x)}><b>{x.pessoa!.nome}</b><small>{[x.pessoa!.nascimento, x.pessoa!.local, x.pessoa!.pai && `pai: ${x.pessoa!.pai}`, x.pessoa!.mae && `mãe: ${x.pessoa!.mae}`, x.pessoa!.conjuge && `cônjuge: ${x.pessoa!.conjuge}`, x.instituicao].filter(Boolean).join(' · ')}. Pode ser homônimo: confira</small></button>)}</>}
+    <p className="nota" role="status">{viva ? 'Esta pessoa já faleceu? Escolha "não" em Está viva? e o site procura registros dela enquanto você preenche.' : estado === 'ok' ? l.length ? '' : 'As fontes públicas gratuitas não trouxeram registro com este nome.' : estado}</p>{!viva && <NoFamilySearch p={p} mapa={new Map()} />}</div>);
+}
 
 /** Nomes prováveis para tocar e usar. De quem já faleceu, pergunta também às fontes públicas; de quem vive, não: esse dado não é público. */
 function Sugestoes({ alvo, laco, pessoas, documentos, usar, lerDocumento }: { alvo: Pessoa; laco: 'pai' | 'mae'; pessoas: Pessoa[]; documentos: Documento[]; usar: (s: Sugestao) => void; lerDocumento: () => void }) {
@@ -56,6 +75,7 @@ export function Rapida({ titulo, sugestao, botao, dica, enviar, apoio }: { apoio
     <label>Cidade onde nasceu<input value={cidade} onChange={e => setCidade(e.target.value)} autoComplete="off" /></label>
     <label>País onde nasceu<select value={pais} onChange={e => setPais(e.target.value)}><option value="">não sei</option>{Object.values(PAISES).map(x => <option key={x}>{x}</option>)}</select></label>
     {!sugestao.viva && <label>Está viva?<select value={p.viva} onChange={e => m({ viva: e.target.value as Pessoa['viva'] })}><option value="">não sei</option><option value="sim">sim</option><option value="nao">não</option></select></label>}
+    <Semelhantes p={p} usar={r => { const x = juntar(p, r); setP(x); const l = x.local.split(','); if (!cidade && !pais && x.local) { setCidade(l[0].trim()); setPais(Object.values(PAISES).find(y => y === l.at(-1)?.trim()) ?? ''); } }} />
     <button>{botao}</button></form>);
 }
 
@@ -156,9 +176,10 @@ export function Quadro({ documentos, lerDocumento, pessoas, guardar, procurar, e
       <Rapida sugestao={{ ...sugestao(novo), ...(novo.s && { nome: novo.s.nome, sobrenome: novo.s.sobrenome }) }} botao="Acrescentar à árvore" dica={novo.laco === 'pai' || novo.laco === 'mae' ? 'Deixe em branco o que não souber.' : novo.laco === 'irmao' ? 'Escreva os sobrenomes como estão no registro, mesmo que sejam diferentes: é isso que ajuda a descobrir o nome da mãe.' : undefined}
         apoio={novo.laco === 'pai' || novo.laco === 'mae' ? usar => <Sugestoes alvo={novo.alvo} laco={novo.laco as 'pai' | 'mae'} pessoas={pessoas} documentos={documentos} usar={s => { if (!s.id) return usar(s); guardar(ligar(pessoas, novo.alvo, novo.laco as 'pai' | 'mae', s.id), `Ligou ${nomeDe(mapa.get(s.id)!)} a ${nomeDe(novo.alvo)}`); setNovo(null); }} lerDocumento={lerDocumento} /> : undefined}
         enviar={x => { const l = acrescentar(pessoas, mapa.get(novo.alvo.id)!, novo.laco, x), antes = new Set(pessoas.filter(p => !semNome(p)).map(p => p.id)); guardar(l, `Incluiu ${nomeDe(x)}`); setNovo(null); setAchou([...l.filter(p => !semNome(p) && !antes.has(p.id)).map(p => p.id), novo.alvo.id]); }} /></Janela>}
-    {!novo && (perto.length > 0 || comRegistro.length > 0 || duvida) && <Janela key={`achou${achou.join()}`} titulo={perto.length || comRegistro.length ? 'Encontramos possíveis parentes' : 'Procurar parentes'} fechar={() => setAchou([])}>
+    {!novo && (perto.length > 0 || comRegistro.length > 0 || duvida || recentes.some(x => !podeEstarViva(x, pessoas))) && <Janela key={`achou${achou.join()}`} titulo={perto.length || comRegistro.length ? 'Encontramos possíveis parentes' : 'Procurar parentes'} fechar={() => setAchou([])}>
       {perto.length > 0 && <><p>São pistas, não prova. Toque numa para conferir e preencher o quadro.</p>{opcoes(perto)}</>}
       {comRegistro.map(x => <p key={x.id}><button className="link" onClick={() => { setAchou([]); setAberta(x.id); }}>Ver {registros.de(x).length > 1 ? `${registros.de(x).length} registros que podem` : 'o registro que pode'} ser de {nomeDe(x)}</button></p>)}
+      {recentes.filter(x => !podeEstarViva(x, pessoas)).map(x => <NoFamilySearch key={x.id} p={x} mapa={mapa} />)}
       {duvida && <p>{nomeDe(duvida)} já faleceu? As fontes públicas só são pesquisadas para falecidos. <button className="link" onClick={() => guardar(pessoas.map(p => p.id === duvida.id ? { ...p, viva: 'nao' } : p), `Marcou ${nomeDe(duvida)} como falecida`)}>Sim, já faleceu: procurar registros</button> <button className="link" onClick={() => guardar(pessoas.map(p => p.id === duvida.id ? { ...p, viva: 'sim' } : p), `Marcou ${nomeDe(duvida)} como pessoa viva`)}>Está viva</button></p>}
       <p className="nota" role="status">{registros.agora && `Procurando registros de ${registros.agora} nas fontes públicas…`}{recentes.filter(registros.nada).map(x => `As fontes públicas gratuitas não trouxeram registro de ${nomeDe(x)}. Com o ano e a cidade de nascimento, a chance aumenta.`).join(' ')}</p></Janela>}
     {p && <Janela key={p.id} titulo={nomeDe(p)} fechar={() => { setAberta(''); setErroFoto(''); }}><div className="retrato">{medalha(p)}<div><label className="arquivo">{fotos[p.id] ? 'Trocar foto' : 'Pôr foto'}<input type="file" accept="image/*" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) porFoto(p.id, f); }} /></label>{fotos[p.id] && <button className="link" onClick={() => porFoto(p.id)}>Remover foto</button>}</div></div>{erroFoto && <p role="alert" className="err">{erroFoto}</p>}<p className="nota">{[p.id === base.id ? eu && 'você' : parentesco(p, base, pessoas), datas(p, pessoas), p.local].filter(Boolean).join(' · ')}</p>
@@ -167,6 +188,7 @@ export function Quadro({ documentos, lerDocumento, pessoas, guardar, procurar, e
       {irmaosDe(p, pessoas).length > 0 && <p>Irmãos: {irmaosDe(p, pessoas).map(nomeDe).join(', ')}</p>}
       {nomes.filter(x => x.pessoas[0] === p.id).map(x => <p key={x.texto} className={x.tipo === 'pergunta' ? 'aviso-linha' : 'nota'}>{x.texto}</p>)}
       {dicas(dicasDe(p, pessoas), p)}
+      {!podeEstarViva(p, pessoas) && !!p.sobrenome && <NoFamilySearch p={p} mapa={mapa} />}
       <div className="acoes"><button onClick={() => { setAberta(''); ficha(p); }}>Ficha completa</button><button onClick={() => executar('procurar', p)}>Procurar registros</button></div>
       <p>{(['pai', 'mae', 'irmao', 'conjuge', 'filho'] as const).filter(k => (k !== 'pai' && k !== 'mae') || !sabido(p[k])).map(k => <button key={k} className="link" disabled={k === 'filho' && !p.sexo} title={k === 'filho' && !p.sexo ? 'Informe antes o sexo na ficha' : undefined} onClick={() => { setAberta(''); setNovo({ alvo: p, laco: k }); }}>+ {LACO[k]}</button>)}
         {p.id !== foco.id && <button className="link" onClick={() => { setAberta(''); focar(p.id); }}>Pôr no centro</button>}{p.id !== eu?.id && <button className="link" onClick={() => { setAberta(''); souEu(p.id); }}>Este sou eu</button>}</p>

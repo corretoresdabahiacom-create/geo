@@ -1,5 +1,5 @@
 // Cria a senha do painel e a grava como segredo no Cloudflare. Rodar de novo troca a senha.
-// Quem pode usá-la é a conta do segredo ADMIN_EMAIL, que precisa ter o autenticador ligado.
+// Quem pode usá-la é a conta do segredo ADMIN_EMAIL, com autenticador se DOIS_FATORES estiver ligado em src/doisFatores.ts.
 // O COFRE, que cifra as chaves de IA, só é criado uma vez: trocá-lo inutilizaria as chaves guardadas.
 import { randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';

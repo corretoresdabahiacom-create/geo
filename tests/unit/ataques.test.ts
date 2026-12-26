@@ -3,6 +3,7 @@ import { createSign, generateKeyPairSync } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../src/cache', () => ({ cacheGet: vi.fn(), cacheSet: vi.fn() }));
 import worker, { type Env } from '../../worker/index';
+import { DOIS_FATORES } from '../../src/doisFatores';
 import { contaDoLogin, google, origemDe, rede } from '../../worker/acesso';
 import { moldarArvore, moldarDocumentos } from '../../src/familia';
 import { mensagemDaConta, problemaDaSenha } from '../../src/senha';
@@ -22,7 +23,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(
 describe('painel: segundo fator, sessão e auditoria', () => {
   it('login falsificado, de outro projeto, vencido ou de outra pessoa não vale, nem com a senha certa', async () => {
     const e = env(), n = Math.floor(Date.now() / 1000), semAssinatura = login({}, undefined, { alg: 'none' }).replace(/[^.]+$/, '');
-    for (const t of [undefined, '', 'a.b.c', 'dono@exemplo.com', semAssinatura, login({}, outro.privateKey), login({}, undefined, { kid: 'k2' }), login({ aud: 'outro' }), login({ iss: 'https://malicioso.test' }), login({ exp: n - 1 }), login({ auth_time: n - 31 * 86400 }), login({ email: 'invasor@exemplo.com' }), login({ email_verified: false }), login({ firebase: {} })]) { const r = await req('entrar', e, { senha: 'senha-de-teste', login: t }); expect(r.status).toBe(401); expect(r.headers.get('Set-Cookie')).toBeNull(); }
+    for (const t of [undefined, '', 'a.b.c', 'dono@exemplo.com', semAssinatura, login({}, outro.privateKey), login({}, undefined, { kid: 'k2' }), login({ aud: 'outro' }), login({ iss: 'https://malicioso.test' }), login({ exp: n - 1 }), login({ auth_time: n - 31 * 86400 }), login({ email: 'invasor@exemplo.com' }), login({ email_verified: false }), ...(DOIS_FATORES ? [login({ firebase: {} })] : [])]) { const r = await req('entrar', e, { senha: 'senha-de-teste', login: t }); expect(r.status).toBe(401); expect(r.headers.get('Set-Cookie')).toBeNull(); }
     const [h, , f] = login().split('.'), trocado = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(login({ email: 'x@x.com' }).split('.')[1], 'base64url').toString()), email: 'dono@exemplo.com' })).toString('base64url'); expect(await contaDoLogin(`${h}.${trocado}.${f}`)).toBeNull();
   });
   it('dono com senha errada é avisado de que o erro é a senha; com a certa, entra', async () => {
@@ -30,6 +31,7 @@ describe('painel: segundo fator, sessão e auditoria', () => {
     for (const y of ['__Host-', 'HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/']) expect(r.headers.get('Set-Cookie')).toContain(y);
     expect((await req('admin', e, { acao: 'vigiar' }, { Cookie: cookie })).status).toBe(200);
   });
+  it('sem o código do autenticador, a entrada segue a chave geral', async () => expect((await req('entrar', env(), { senha: 'senha-de-teste', login: login({ firebase: {} }) })).status).toBe(DOIS_FATORES ? 401 : 200));
   it('sem administrador definido ninguém entra', async () => expect((await entrar(env({ ADMIN_EMAIL: undefined }))).r.status).toBe(401));
   it('sessão forjada, vencida, encerrada ou no cabeçalho antigo não vale', async () => {
     const e = env(), a = { acao: 'vigiar' };

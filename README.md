@@ -20,7 +20,7 @@ Busca genealógica em várias fontes, leitura de manuscritos por IA e árvore da
 ## Segredos (nunca no código)
 ```
 npm run painel                              # cria a senha do painel e o cofre das chaves de IA
-npx wrangler secret put ADMIN_EMAIL         # conta do site que pode abrir o painel; precisa de autenticador
+npx wrangler secret put ADMIN_EMAIL         # conta do site que pode abrir o painel
 ```
 As chaves das IAs são cadastradas no site, em Configurações, e ficam cifradas no D1. `LIMITE_IA_DIA`, da IA gratuita, fica em `wrangler.jsonc`.
 
