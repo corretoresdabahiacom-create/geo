@@ -73,10 +73,14 @@ function Autenticador({ user, pronto, seguir }: { user: User; pronto: () => void
   if (falhou) return (<><h2>Autenticador</h2><p>{falhou === 'auth/requires-recent-login' ? 'Para ligar o autenticador, entre de novo.' : 'O QR Code não pôde ser criado agora.'}</p><div className="acoes"><button onClick={() => signOut(auth)}>Entrar de novo</button>{falhou !== 'auth/requires-recent-login' && <button className="link" onClick={seguir}>Continuar sem ele desta vez</button>}</div></>);
   if (!segredo) return <p role="status">Preparando o QR Code…</p>;
   const endereco = segredo.generateQrCodeUrl(user.email!, 'GeneaBrasil'), qr = qrcode(0, 'M'); qr.addData(endereco); qr.make();
-  return (<form onSubmit={ligar}><h2>Leia o QR Code</h2><p>No Google Authenticator, ou em outro autenticador, toque em <b>+</b>, em <b>Ler QR code</b>, e aponte para a imagem.</p>
+  // No celular não dá para fotografar a própria tela: o caminho de copiar a chave já vem aberto.
+  return (<form onSubmit={ligar}><h2>Leia o QR Code</h2><h3>1. Cadastre no aplicativo autenticador</h3><p>No Google Authenticator, toque em <b>+</b>, em <b>Ler QR code</b>, e aponte para a imagem.</p>
     <img className="qr" src={qr.createDataURL(6, 24)} alt="QR Code para o aplicativo autenticador" />
-    <details><summary>Está neste mesmo celular?</summary><p><a href={endereco}>Abrir no autenticador</a></p><p>Ou copie a chave e cole em "Inserir chave de configuração":</p><p><code>{segredo.secretKey.match(/.{1,4}/g)!.join(' ')}</code></p>
-      <button type="button" className="link" onClick={() => navigator.clipboard.writeText(segredo.secretKey).then(() => setCopiado('Chave copiada'), () => setCopiado('Selecione a chave e copie'))}>{copiado}</button></details>
+    <details open={matchMedia('(pointer: coarse)').matches}><summary>Está neste mesmo celular?</summary>
+      <ol><li>Toque em copiar a chave:<br /><code>{segredo.secretKey.match(/.{1,4}/g)!.join(' ')}</code><br /><button type="button" onClick={() => navigator.clipboard.writeText(segredo.secretKey).then(() => setCopiado('Chave copiada. Agora abra o autenticador'), () => setCopiado('Selecione a chave e copie'))}>{copiado}</button></li>
+        <li>Abra o Google Authenticator, toque em <b>+</b> e em <b>Inserir chave de configuração</b>.</li><li>Em nome, escreva GeneaBrasil. Em chave, cole. Toque em <b>Adicionar</b>.</li></ol>
+      <p className="nota">Não recarregue esta página no meio: a chave muda. Usa outro aplicativo? <a href={endereco}>Abrir no autenticador do aparelho</a></p></details>
+    <h3>2. Traga os 6 números de lá</h3><p>O aplicativo mostra 6 números para GeneaBrasil, que mudam a cada 30 segundos. Toque neles para copiar e volte aqui.</p>
     <Codigo valor={codigo} mudar={setCodigo} />{err && <p role="alert" className="err">{err}</p>}
     <div className="acoes"><button disabled={ocupado}>Confirmar e entrar</button><button type="button" className="link" onClick={() => signOut(auth)}>Sair</button></div></form>);
 }
