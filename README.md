@@ -7,14 +7,17 @@ Busca genealógica em várias fontes, leitura de manuscritos por IA e árvore da
 - `worker/painel.ts`: saúde, ligar e desligar fontes (D1). `worker/ia.ts`: Workers AI para todos; Claude só para quem administra.
 - `src/nomes.ts`, `src/grafias.ts`, `src/vinculo.ts`: comparação de nomes, grafias e cruzamento de registros.
 - `src/familia.ts`, `src/gedcom.ts`, `src/nacionalidade.ts`: árvore, GEDCOM 5.5.1, 7 e X, e regras de nacionalidade com fonte e data.
-- Inventário das fontes em `AUDITORIA.md`.
+- `src/prova.ts`: cadeia documental entre antepassado e descendente.
+- `worker/acesso.ts`: segundo fator, sessão e auditoria do painel.
+- Inventário das fontes em `AUDITORIA.md`. Segurança em `docs/SEGURANCA.md`, dados pessoais em `docs/LGPD.md`, incidentes em `docs/INCIDENTES.md`.
+- Banco: `npx wrangler d1 migrations apply geneabrasil --remote`.
 
 ## Segredos (nunca no código)
 ```
-npx wrangler secret put ADMIN_TOKEN         # senha do painel em Fontes
+npm run painel                              # cria a senha e o segundo fator do painel em Fontes
 npx wrangler secret put ANTHROPIC_API_KEY   # opcional; cobrado por uso pela Anthropic
 ```
-`LIMITE_CLAUDE_DIA` e `MODELO_CLAUDE` ficam em `wrangler.jsonc`.
+`LIMITE_IA_DIA`, `LIMITE_CLAUDE_DIA` e `MODELO_CLAUDE` ficam em `wrangler.jsonc`.
 
 ## Publicar no Cloudflare
 1. Workers & Pages → `geoneologia` → Settings → Build: conecte este repositório.
@@ -31,5 +34,5 @@ A configuração web está em `.env.production`, que o build lê sozinho; não �
 npm install
 npm run build && npx wrangler dev   # página e API; a IA pede login no Cloudflare
 npm test                            # motor de busca, GEDCOM e grafias
-npm run test:rules                  # regras do Firestore; exige Java 11+
+npm run test:rules                  # regras, invasões e conta nos emuladores; exige Java 25
 ```

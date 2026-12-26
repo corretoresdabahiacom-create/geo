@@ -31,6 +31,8 @@ export type Ficha = {
 export type Registro = {
   fonte: string; tipo: Tipo; natureza: Natureza; titulo: string; url: string; instituicao: string; pais?: Pais;
   resumo?: string; data?: string; local?: string; imagem?: string; pessoa?: Ficha;
+  /** A fonte informa que a pessoa está viva: o registro não é mostrado. */
+  viva?: boolean;
 };
 export const CAMPOS_CONSULTA = ['nome', 'sobrenome', 'lugar', 'de', 'ate', 'pai', 'mae', 'conjuge', 'casamento', 'obito', 'residencia', 'sepultamento', 'pais', 'grafias'] as const;
 export type Consulta = Record<typeof CAMPOS_CONSULTA[number], string>;
@@ -43,7 +45,7 @@ export type EstadoFonte = {
 
 export const PAPEIS = {
   principal: 'pessoa principal', pai: 'pai', mae: 'mãe', conjuge: 'cônjuge', avo_paterno: 'avô paterno', avo_paterna: 'avó paterna', avo_materno: 'avô materno',
-  avo_materna: 'avó materna', padrinho: 'padrinho', madrinha: 'madrinha', testemunha: 'testemunha', outro: 'outro'
+  avo_materna: 'avó materna', padrinho: 'padrinho', filho: 'filho ou filha', madrinha: 'madrinha', testemunha: 'testemunha', outro: 'outro'
 } as const;
 export type Papel = keyof typeof PAPEIS;
 export type Citada = { nome: string; papel: Papel; idade: string; profissao: string; nacionalidade: string; origem: string };
@@ -51,3 +53,8 @@ export type Transcricao = {
   tipo: string; resumo: string; literal: string; moderna: string; confianca: 'alta' | 'media' | 'baixa'; motor: string;
   evento: { data: string; lugar: string }; pessoas: Citada[]; datas: string[]; lugares: string[]; duvidas: string[];
 };
+
+/** Direitos do titular de dados, LGPD art. 18. */
+export const DIREITOS = {
+  acesso: 'Saber quais dados meus são tratados', correcao: 'Corrigir um dado', eliminacao: 'Apagar, bloquear ou anonimizar', oposicao: 'Não quero aparecer nos resultados', portabilidade: 'Receber meus dados', compartilhamento: 'Saber com quem são compartilhados', outro: 'Outro pedido'
+} as const;

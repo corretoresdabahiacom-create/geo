@@ -38,7 +38,8 @@ export function Evidencias({ v }: { v: Vinculo }) {
 function fatos(f?: Ficha) {
   return f && [f.nascimento && `nasc. ${f.nascimento}`, f.local, f.casamento && `cas. ${f.casamento}`, f.obito && `fal. ${f.obito}`, f.localObito, f.sepultamento && `sepultamento: ${f.sepultamento}`, f.pai && `pai: ${f.pai}`, f.mae && `mãe: ${f.mae}`, f.conjuge && `cônjuge: ${f.conjuge}`, f.profissao].filter(Boolean).join('; ');
 }
-function Item({ r, v, pessoas, anotar }: Avaliado & { pessoas: Pessoa[]; anotar: (p: Partial<Pessoa>) => void }) {
+type Acoes = { pessoas: Pessoa[]; anotar: (p: Partial<Pessoa>) => void; juntar: (id: string, r: Registro) => void };
+function Item({ r, v, pessoas, anotar, juntar }: Avaliado & Acoes) {
   const na = r.pessoa ? parecidas(r.pessoa, pessoas)[0] : undefined;
   return (<li className="achado">{r.imagem && <img src={r.imagem} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true; }} />}<div>
     <a href={r.url} target="_blank" rel="noreferrer">{r.titulo}</a>{!r.pessoa && r.data && ` (${r.data})`}
@@ -46,14 +47,15 @@ function Item({ r, v, pessoas, anotar }: Avaliado & { pessoas: Pessoa[]; anotar:
     <p className="nota">{TIPOS[r.tipo]}. {r.instituicao}. {NATUREZAS[r.natureza]}.</p>
     <Evidencias v={v} />
     {na && <p className="aviso-linha">Parece com {nomeDe(na.p)}, da sua árvore ({NIVEIS[na.v.nivel].toLowerCase()}).</p>}
-    {r.pessoa && <button className="link" onClick={() => anotar(deRegistro(r))}>Anotar na árvore</button>}</div></li>);
+    {na && <button className="link" onClick={() => juntar(na.p.id, r)}>É a mesma pessoa: juntar a {nomeDe(na.p)}</button>}
+    {r.pessoa && <button className="link" onClick={() => anotar(deRegistro(r))}>{na ? 'É outra: criar ficha nova' : 'Anotar na árvore'}</button>}</div></li>);
 }
 const Pares = ({ l }: { l: Par[] }) => <ul>{l.map((x, i) => <li key={i}><a href={x.a.url} target="_blank" rel="noreferrer">{x.a.titulo}</a> ({x.a.instituicao}) e <a href={x.b.url} target="_blank" rel="noreferrer">{x.b.titulo}</a> ({x.b.instituicao})<Evidencias v={x.v} /></li>)}</ul>;
 
-export function Busca({ inicial, anotar, pessoas }: { inicial: Consulta; anotar: (p: Partial<Pessoa>) => void; pessoas: Pessoa[] }) {
+export function Busca({ inicial, tipoInicial, anotar, juntar, pessoas }: { inicial: Consulta; tipoInicial: Tipo | '' } & Acoes) {
   const [c, setC] = useState(inicial), [feita, setFeita] = useState<Consulta | null>(null);
   const [eventos, setEventos] = useState<Evento[]>([]), [estado, setEstado] = useState<'' | 'buscando' | 'orientando'>(''), [erro, setErro] = useState(''), [plano, setPlano] = useState('');
-  const [tipo, setTipo] = useState<Tipo | ''>(''), [pais, setPais] = useState<Pais | ''>(''), [fonte, setFonte] = useState(''), [nivel, setNivel] = useState<Nivel | ''>('');
+  const [tipo, setTipo] = useState<Tipo | ''>(tipoInicial), [pais, setPais] = useState<Pais | ''>(''), [fonte, setFonte] = useState(''), [nivel, setNivel] = useState<Nivel | ''>('');
   const [pesos, setPesos] = useState<Pesos>(PESOS), [salvas, setSalvas] = useState<Salva[]>([]);
   const vez = useRef(0);
 
@@ -130,7 +132,7 @@ export function Busca({ inicial, anotar, pessoas }: { inicial: Consulta; anotar:
       {pares.mesmaPessoa.length > 0 && <Assento margem="Podem ser a mesma pessoa"><p>Registros de fontes diferentes que combinam entre si:</p><Pares l={pares.mesmaPessoa} /></Assento>}
       {pares.homonimos.length > 0 && <Assento margem="Homônimos prováveis"><p>Mesmo nome, mas com dados que se contradizem:</p><Pares l={pares.homonimos} /></Assento>}
       {censo.length > 0 && !tipo && <Assento margem="Censo de 2022">{censo.map(x => <Recenseado key={x.tipo + x.nome} c={x} />)}</Assento>}
-      <Assento margem="Achados">{visiveis.length ? <ul className="achados">{visiveis.map(x => <Item key={x.r.fonte + x.r.url} {...x} pessoas={pessoas} anotar={anotar} />)}</ul>
+      <Assento margem="Achados">{visiveis.length ? <ul className="achados">{visiveis.map(x => <Item key={x.r.fonte + x.r.url} {...x} pessoas={pessoas} anotar={anotar} juntar={juntar} />)}</ul>
         : <p>{estado === 'buscando' ? 'Aguardando as fontes…' : 'Nada com estes filtros. Tente outra grafia, menos campos ou os acervos abaixo.'}</p>}</Assento>
       <Assento margem="Outros acervos"><p>Estes não permitem consulta automática. Abrem em outra aba.</p>
         <ul>{acervos.map(a => <li key={a.nome}><a href={typeof a.url === 'string' ? a.url : a.url(feita)} target="_blank" rel="noreferrer">{a.nome}</a>{typeof a.url !== 'string' && ' (já preenchido)'}{a.acesso && a.acesso !== 'livre' && ` (${a.acesso})`}<p>{a.nota}</p></li>)}</ul></Assento>

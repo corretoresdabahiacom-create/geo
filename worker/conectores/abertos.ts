@@ -76,15 +76,14 @@ const archive: Conector = {
   }
 };
 
-const ENTIDADES: Record<string, string> = { '&quot;': '"', '&#039;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
 const wikipedia: Conector = {
   id: 'wikipedia', nome: 'Wikipédia', instituicao: 'Wikimedia Foundation', paises: [], natureza: 'colaborativa',
   dados: 'Artigos sobre famílias e pessoas', limite: 'Uso moderado, com identificação', docs: 'https://www.mediawiki.org/wiki/API:Search', prova: { sobrenome: 'Cavalcanti' },
   async buscar(p) {
     const q = `${p.nome ? `${nomeCompleto(p)} ${p.lugar}` : `intitle:"${p.sobrenome}" ${p.lugar} (sobrenome OR apelido OR genealogia OR "família ${p.sobrenome}")`}`.replace(/\s+/g, ' ').trim();
-    const d = await json(`https://pt.wikipedia.org/w/api.php?format=json&action=query&list=search&srlimit=6&srsearch=${encodeURIComponent(q)}`);
-    return { registros: (d?.query?.search ?? []).map((a: any): Registro => ({ fonte: 'wikipedia', tipo: 'pagina', natureza: 'colaborativa', titulo: a.title, url: `https://pt.wikipedia.org/?curid=${a.pageid}`, instituicao: 'Wikipédia em português',
-      resumo: curto(a.snippet, 240).replace(/&(quot|#039|lt|gt|amp);/g, m => ENTIDADES[m]) })) };
+    // A categoria "Pessoas vivas" da própria Wikipédia diz quem não pode ser mostrado.
+    const d = await json(`https://pt.wikipedia.org/w/api.php?format=json&action=query&generator=search&gsrlimit=10&prop=extracts%7Ccategories&exintro=1&explaintext=1&exchars=220&exlimit=max&cllimit=max&clcategories=${encodeURIComponent('Categoria:Pessoas vivas')}&gsrsearch=${encodeURIComponent(q)}`);
+    return { registros: Object.values<any>(d?.query?.pages ?? {}).sort((a, b) => a.index - b.index).map((a): Registro => ({ fonte: 'wikipedia', tipo: 'pagina', natureza: 'colaborativa', titulo: a.title, url: `https://pt.wikipedia.org/?curid=${a.pageid}`, instituicao: 'Wikipédia em português', resumo: curto(a.extract, 240), viva: !!a.categories?.length })) };
   }
 };
 

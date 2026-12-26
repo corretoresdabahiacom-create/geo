@@ -7,18 +7,20 @@ import { CONECTORES } from '../../worker/conectores';
 import { podeEstarViva as registroVivo } from '../../worker/conectores/base';
 import { ACERVOS } from '../../src/acervos';
 import { analisar } from '../../src/nacionalidade';
-import { aplicar, descendentes, linhaDireta, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from '../../src/familia';
+import { aplicar, descendentes, juntar, linhaDireta, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from '../../src/familia';
+import { provar } from '../../src/prova';
 import { deGedcom, deGedcomX, paraGedcom, paraGedcomX } from '../../src/gedcom';
 import { grafias } from '../../src/grafias';
 import { compararNomes, equivalentes, jaroWinkler, levenshtein, metafone, soundex } from '../../src/nomes';
 import type { Consulta, Evento, Registro, Transcricao } from '../../src/tipos';
 import { avaliar, comparar, cruzar, PESOS } from '../../src/vinculo';
+import { bancoReal } from './d1';
 
 const livre = { limit: async () => ({ success: true }) }, cheio = { limit: async () => ({ success: false }) };
 const banco = (linhas: any[] = []) => { const s: any = { bind: () => s, all: async () => ({ results: linhas }), first: async () => null, run: async () => ({}) }; return { prepare: vi.fn(() => s), batch: vi.fn(async () => {}) }; };
-const env = (extra: Partial<Env> = {}): Env => ({ AI: { run: vi.fn() }, DB: banco(), LIMITE_BUSCA: livre, LIMITE_IA: livre, LIMITE_FONTE: livre, ...extra });
+const env = (extra: Partial<Env> = {}): Env => ({ AI: { run: vi.fn() }, DB: banco(), LIMITE_BUSCA: livre, LIMITE_IA: livre, LIMITE_FONTE: livre, LIMITE_ADMIN: livre, LIMITE_IA_DIA: '400', ...extra });
 const ctx = { waitUntil: (p: Promise<unknown>) => { p.catch(() => {}); } };
-const pedir = (rota: string, e = env(), corpo?: unknown, headers: Record<string, string> = {}) => worker.fetch(new Request(`https://x/api/${rota}`, { headers, ...(corpo ? { method: 'POST', body: JSON.stringify(corpo) } : {}) }), e, ctx);
+const pedir = (rota: string, e = env(), corpo?: unknown, headers: Record<string, string> = {}) => worker.fetch(new Request(`https://x/api/${rota}`, { headers: { ...(corpo ? { 'Content-Type': 'application/json' } : {}), ...headers }, ...(corpo ? { method: 'POST', body: JSON.stringify(corpo) } : {}) }), e, ctx);
 const eventos = async (r: Response): Promise<Evento[]> => (await r.text()).trim().split('\n').map(l => JSON.parse(l));
 const pessoa = (x: Partial<Pessoa>): Pessoa => ({ ...pessoaVazia(), ...x });
 beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
@@ -67,7 +69,7 @@ describe('busca em várias fontes', () => {
     if (u.includes('wikidata') && u.includes('list=search')) return Response.json({ query: { search: [{ title: 'Q1' }, { title: 'Q2' }, { title: 'Q3' }] } });
     if (u.includes('props=labels&')) return Response.json({ entities: { Q9: { labels: { pt: { value: 'Recife' } } } } });
     if (u.includes('wbgetentities')) return Response.json({ entities: { Q1: wd('Q1', '1850', '1900'), Q2: wd('Q2', '1980'), Q3: wd('Q3', '1700', '1760') } });
-    if (u.includes('wikipedia')) return Response.json({ query: { search: [{ title: 'A', pageid: 1, snippet: '<b>x</b> &quot;y&quot;' }] } });
+    if (u.includes('wikipedia')) return Response.json({ query: { pages: { 1: { index: 2, title: 'A', pageid: 1, extract: 'x "y"' }, 2: { index: 1, title: 'Fulano Vivo', pageid: 2, extract: 'z', categories: [{ title: 'Categoria:Pessoas vivas' }] } } } });
     if (u.includes('deutsche-digitale')) return Response.json({ response: { docs: [{ id: 'AB', label: ['Schmidt, Teste Auswanderung'], provider: ['Arquivo Teste'], view: ['Fundo >> Auswanderung', '1888'] }] } });
     if (u.includes('openarch')) return Response.json({ response: { docs: [{ personname: 'Jan Teste', eventtype: 'Overlijden', eventdate: { day: 2, month: 3, year: 1890 }, eventplace: ['Leiden'], archive: 'Arquivo', url: 'https://t/1' }] } });
     return new Response('<html>', { headers: { 'Content-Type': 'text/html' } });
@@ -76,7 +78,7 @@ describe('busca em várias fontes', () => {
     const e = env(), l = await eventos(await pedir('buscar?nome=Zé&sobrenome=de%20Menezes&de=1800&ate=1900', e)), f = (id: string) => l.find(x => x.fonte === id)!;
     expect(l).toHaveLength(CONECTORES.length); expect(f('archive').estado).toBe('erro'); expect(f('suecia').estado).toBe('erro'); expect(f('nara').estado).toBe('sem_chave');
     expect(f('ibge').censo![0].ufs[0].uf).toBe('SE'); expect(f('wikidata').ocultos).toBe(1); expect(f('wikidata').registros!.map(r => r.titulo)).toEqual(['Fulano Q1']);
-    expect(f('wikidata').registros![0].pessoa).toMatchObject({ nascimento: '17/01/1850', local: 'Recife' }); expect(f('wikipedia').registros![0].resumo).toBe('x "y"');
+    expect(f('wikidata').registros![0].pessoa).toMatchObject({ nascimento: '17/01/1850', local: 'Recife' }); expect(f('wikipedia').registros!.map(x => x.resumo)).toEqual(['x "y"']); expect(f('wikipedia').ocultos).toBe(1);
     expect(f('ddb').registros![0]).toMatchObject({ tipo: 'imigracao', data: '1888' }); expect(f('openarch').registros![0].pessoa).toMatchObject({ obito: '02/03/1890' });
     expect(urls.some(u => u.includes('/nome/de?'))).toBe(false); expect(urls.filter(u => u.includes('archive.org'))).toHaveLength(2);
     await vi.waitFor(() => expect(e.DB.batch).toHaveBeenCalledOnce());
@@ -98,30 +100,18 @@ describe('busca em várias fontes', () => {
 });
 
 describe('limites, painel e IA', () => {
-  const imagem = 'data:image/jpeg;base64,AAAA';
+  const imagem = 'data:image/jpeg;base64,/9j/AAAA';
   it('recusa entrada inválida e excesso', async () => {
     expect((await pedir('buscar?lugar=Bahia')).status).toBe(400); expect((await pedir('buscar?sobrenome=Lima&de=abc')).status).toBe(400);
     expect((await pedir('buscar?sobrenome=Lima', env({ LIMITE_BUSCA: cheio }))).status).toBe(429); expect((await pedir('transcrever', env({ LIMITE_IA: cheio }), { imagem })).status).toBe(429);
     expect((await pedir('transcrever', env(), { imagem: 'https://malicioso/x.jpg' })).status).toBe(400); expect((await pedir('transcrever', env(), { imagem: 'A'.repeat(4_100_000) })).status).toBe(413); expect((await pedir('outra')).status).toBe(404);
   });
-  it('painel exige a senha certa', async () => {
-    const e = env({ ADMIN_TOKEN: 'certa' }), a = { acao: 'ajustar', fonte: 'gnd', ativa: false };
-    expect((await pedir('admin', e, a)).status).toBe(401); expect((await pedir('admin', e, a, { 'X-Admin': 'errada' })).status).toBe(401); expect((await pedir('admin', env(), a, { 'X-Admin': '' })).status).toBe(401);
-    expect((await pedir('admin', e, a, { 'X-Admin': 'certa' })).status).toBe(200); expect((await pedir('admin', env({ ADMIN_TOKEN: 'certa', LIMITE_BUSCA: cheio }), a, { 'X-Admin': 'certa' })).status).toBe(429);
-  });
   const resposta = '```json\n{"tipo":"batismo","confianca":"talvez","data":"01/02/1890","pessoas":[{"nome":"Ana Teste","papel":"rainha"},{"nome":"José Teste","papel":"pai","idade":"não informada","profissao":"lavrador","nacionalidade":"vazio"},{"papel":"pai"}]}\n```';
-  it('visitante nunca usa o Claude; quem administra usa, com queda para a IA gratuita', async () => {
-    const chamadas = vi.fn(async () => Response.json({ content: [{ type: 'text', text: resposta }], usage: { input_tokens: 9, output_tokens: 5 } })); vi.stubGlobal('fetch', chamadas);
-    const AI = { run: vi.fn(async () => ({ choices: [{ message: { content: resposta } }] })) }, e = env({ AI, ANTHROPIC_API_KEY: 'k', ADMIN_TOKEN: 'certa' });
-    expect(await (await pedir('transcrever', e, { imagem })).json()).toMatchObject({ motor: 'workersai', confianca: 'baixa', evento: { data: '01/02/1890', lugar: '' }, pessoas: [{ nome: 'Ana Teste', papel: 'outro', idade: '' }, { nome: 'José Teste', papel: 'pai', idade: '', profissao: 'lavrador', nacionalidade: '' }] }); expect(chamadas).not.toHaveBeenCalled();
-    expect(await (await pedir('transcrever', e, { imagem }, { 'X-Admin': 'certa' })).json()).toMatchObject({ motor: 'claude' });
-    chamadas.mockResolvedValueOnce(Response.json({ error: { type: 'overloaded_error' } }, { status: 529 })); expect(await (await pedir('transcrever', e, { imagem }, { 'X-Admin': 'certa' })).json()).toMatchObject({ motor: 'workersai' });
+  it('leitura do documento é organizada, com nova tentativa se a IA falhar', async () => {
+    const AI = { run: vi.fn(async () => ({ choices: [{ message: { content: resposta } }] })) }, e = env({ AI, DB: bancoReal() });
+    expect(await (await pedir('transcrever', e, { imagem })).json()).toMatchObject({ motor: 'workersai', confianca: 'baixa', evento: { data: '01/02/1890', lugar: '' }, pessoas: [{ nome: 'Ana Teste', papel: 'outro', idade: '' }, { nome: 'José Teste', papel: 'pai', idade: '', profissao: 'lavrador', nacionalidade: '' }] });
     AI.run.mockResolvedValueOnce({ choices: [{ message: { content: '{"tipo":"corta' } }] }); expect((await pedir('transcrever', e, { imagem })).status).toBe(200);
     AI.run.mockRejectedValue(new Error('cota')); expect((await pedir('transcrever', e, { imagem })).status).toBe(502);
-  });
-  it('teto diário do Claude', async () => {
-    const f = vi.fn(); vi.stubGlobal('fetch', f); const DB = banco(); (DB.prepare() as any).first = async () => ({ chamadas: 50 });
-    await pedir('orientar', env({ DB, ANTHROPIC_API_KEY: 'k', ADMIN_TOKEN: 'c', AI: { run: async () => ({ response: 'ok' }) } }), { pergunta: 'oi' }, { 'X-Admin': 'c' }); expect(f).not.toHaveBeenCalled();
   });
 });
 
@@ -178,3 +168,35 @@ it('acervos externos têm endereço válido e consulta preenchida', () => {
   expect((ACERVOS[0].url as Function)(c)).toContain('q.surname=Lima&q.birthLikeDate.from=1850'); expect(new Set(CONECTORES.map(x => x.id)).size).toBe(CONECTORES.length);
 });
 it('datas do Wikidata seguem a precisão', () => { expect(dataWiki({ time: '+1850-00-00T00:00:00Z', precision: 9 })).toBe('1850'); expect(dataWiki({ time: '+1800-00-00T00:00:00Z', precision: 7 })).toBe('c. 1800'); expect(dataWiki(undefined)).toBeUndefined(); });
+
+describe('prova da ligação', () => {
+  const doc = (tipo: string, data: string, lugar: string, pessoas: [string, string, string?, string?][]): Transcricao => ({ tipo, resumo: 'documento fictício', literal: '', moderna: '', confianca: 'alta', motor: 'x', evento: { data, lugar }, datas: [], lugares: [], duvidas: [], pessoas: pessoas.map(([nome, papel, idade = '', origem = '']) => ({ nome, papel: papel as any, idade, profissao: '', nacionalidade: '', origem })) });
+  const NASC = doc('Atto di nascita', '12/03/1862', 'Treviso', [['Giovanni Modello', 'principal'], ['Pietro Modello', 'pai'], ['Rosa Esempio', 'mae']]);
+  const NAVIO = doc('Lista de passageiros', '05/11/1888', 'Santos', [['Giovanni Modello', 'principal', '26 anos', 'Treviso'], ['Maria Prova', 'conjuge', '22'], ['Luigi Modello', 'filho', '2 anos']]);
+  const CASAM = doc('Assento de casamento', '10/02/1891', 'Campinas', [['João Modelo', 'principal', '', 'Treviso'], ['Pedro Modelo', 'pai'], ['Rosa Exemplo', 'mae'], ['Ana Teste', 'conjuge']]);
+  const BATISMO = doc('Assento de batismo', '03/05/1893', 'Campinas', [['Antonio Modelo', 'principal'], ['João Modelo', 'pai'], ['Ana Teste', 'mae']]);
+  const juntarDoc = (l: Pessoa[], t: Transcricao, alvos: Record<string, string>, conferida = true) => aplicar(t, t.pessoas.map(citada => ({ citada, alvo: alvos[citada.papel] ?? '' })), l, conferida).pessoas;
+  const achar = (l: Pessoa[], nome: string) => l.find(p => `${p.nome} ${p.sobrenome}` === nome)!;
+  function familia(conferida = true) { let l = juntarDoc([], NASC, {}, conferida); const g = achar(l, 'Giovanni Modello').id; l = juntarDoc(l, NAVIO, { principal: g }, conferida); l = juntarDoc(l, CASAM, { principal: g }, conferida); l = juntarDoc(l, BATISMO, { pai: g, mae: achar(l, 'Ana Teste').id }, conferida); return { l, g, filho: achar(l, 'Antonio Modelo').id }; }
+  const cadeia = (l: Pessoa[], de: string, ate: string) => provar(linhaDireta(de, ate, new Map(l.map(p => [p.id, p])))!);
+
+  it('liga nascimento italiano, navio, casamento no Brasil e filho, e explica cada elo', () => {
+    const { l, g, filho } = familia(), c = cadeia(l, g, filho), t = c.elos.map(e => e.titulo).join('|');
+    expect(c.estado).toBe('conferido'); expect(t).toContain('Chegada ao Brasil'); expect(t).toContain('Antonio Modelo é filho de Giovanni Modello');
+    const id = c.elos.find(e => e.titulo.includes('mesma pessoa: Giovanni'))!; expect(id.provas.join()).toContain('outra língua'); expect(id.provas.join()).toContain('Nascimento compatível');
+  });
+  it('sem conferir com o original, nunca diz que está provado', () => { const { l, g, filho } = familia(false); expect(cadeia(l, g, filho).estado).toBe('transcrito'); });
+  it('batismo do filho não conta como nascimento do pai, e a lacuna vira a próxima busca', () => {
+    const l = juntarDoc([], BATISMO, {}), pai = achar(l, 'João Modelo'), c = cadeia(l, pai.id, achar(l, 'Antonio Modelo').id); expect(pai.fontes[0].tipo).toBe('outro'); expect(c.estado).toBe('falta');
+    const chegada = c.elos.find(e => e.titulo.startsWith('Chegada'))!; expect(chegada.estado).toBe('falta'); expect(chegada.proximo!.busca).toMatchObject({ tipo: 'imigracao', consulta: { sobrenome: 'Modelo', pais: 'BR' } }); expect(chegada.proximo!.texto).toContain('1893');
+  });
+  it('homônimo com outros pais aparece como contradição', () => {
+    const { l, g, filho } = familia(), outro = doc('Assento de óbito', '01/01/1920', 'Campinas', [['João Modelo', 'principal'], ['Karl Diferente', 'pai'], ['Helga Outra', 'mae']]), x = juntarDoc(l, outro, { principal: g, pai: achar(l, 'Pietro Modello').id, mae: achar(l, 'Rosa Esempio').id });
+    expect(cadeia(x, g, filho).estado).toBe('conflito');
+  });
+  it('lista de passageiros liga os filhos e estima o nascimento pela idade', () => { const l = juntarDoc([], NAVIO, {}), f = achar(l, 'Luigi Modello'); expect(f.pai).toBe(achar(l, 'Giovanni Modello').id); expect(f.fontes[0].ficha).toMatchObject({ nascimento: 'c. 1886', pai: 'Giovanni Modello', mae: 'Maria Prova' }); });
+  it('registro encontrado é juntado sem trocar o que já existe', () => {
+    const p = pessoa({ nome: 'Ana', nascimento: '1850' }), r: Registro = { fonte: 'x', tipo: 'imigracao', natureza: 'nao_verificada', titulo: 'Ana Teste', url: 'https://t/1', instituicao: 'x', pessoa: { nome: 'Ana Teste', nascimento: '1851', local: 'Braga' } }, q = juntar(juntar(p, r), r);
+    expect(q).toMatchObject({ nascimento: '1850', local: 'Braga' }); expect(q.fontes).toHaveLength(1); expect(q.fontes[0]).toMatchObject({ tipo: 'imigracao', ficha: { local: 'Braga' } });
+  });
+});

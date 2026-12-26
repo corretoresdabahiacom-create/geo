@@ -1,22 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    function signedIn() { return request.auth != null; }
+    // A sessão vale 30 dias a partir do último login com senha.
+    function signedIn() { return request.auth != null && request.time < timestamp.value(request.auth.token.auth_time * 1000) + duration.value(30, 'd'); }
     function memId(orgId) { return /databases/$(db)/documents/memberships/$(orgId + '_' + request.auth.uid); }
     function isMember(orgId) { return signedIn() && exists(memId(orgId)); }
     function isOwner(orgId) { return isMember(orgId) && get(memId(orgId)).data.role == 'owner'; }
 
-    match /users/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
-    }
+    function validName(n) { return n is string && n.size() > 0 && n.size() <= 120; }
     match /organizations/{orgId} {
       allow read: if isMember(orgId);
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['name', 'ownerId', 'createdAt'])
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.name is string && request.resource.data.name.size() <= 120;
+        && request.resource.data.createdAt == request.time
+        && validName(request.resource.data.name);
       allow update: if isOwner(orgId)
-        && request.resource.data.ownerId == resource.data.ownerId;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && validName(request.resource.data.name);
+      // Exclusão de conta: a organização e o vínculo do dono só saem juntos.
+      allow delete: if isOwner(orgId) && !existsAfter(memId(orgId));
     }
     function isAdmin(orgId) { return isMember(orgId) && get(memId(orgId)).data.role in ['owner', 'admin']; }
     function verified() { return request.auth.token.email_verified == true; }
@@ -28,11 +31,13 @@ service cloud.firestore {
       allow create: if signedIn() && isAdmin(request.resource.data.orgId)
         && request.resource.data.keys().hasOnly(['orgId', 'email', 'role', 'invitedBy', 'createdAt', 'expiresAt'])
         && id == request.resource.data.orgId + '_' + request.resource.data.email
-        && request.resource.data.email == request.resource.data.email.lower()
+        && request.resource.data.email == request.resource.data.email.lower() && request.resource.data.email.size() <= 254
+        && request.resource.data.createdAt == request.time
         && request.resource.data.invitedBy == request.auth.uid
         && (request.resource.data.role in ['viewer', 'editor']
             || (request.resource.data.role == 'admin' && isOwner(request.resource.data.orgId)))
-        && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time;
+        && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt < request.time + duration.value(8, 'd');
       // Revogar (admin) ou consumir ao aceitar (convidado verificado).
       allow delete: if signedIn() && (isAdmin(resource.data.orgId)
         || (verified() && request.auth.token.email == resource.data.email));
@@ -44,24 +49,27 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid', 'orgId', 'role', 'email', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time
         && id == request.resource.data.orgId + '_' + request.auth.uid
         && (
           // Criador da organização (verificado no mesmo batch)
           (request.resource.data.role == 'owner'
             && getAfter(/databases/$(db)/documents/organizations/$(request.resource.data.orgId)).data.ownerId == request.auth.uid)
-          // Aceite de convite válido
+          // Aceite de convite válido, que é gasto na mesma operação: quem for removido não volta com ele.
           || (verified() && inviteFor(request.resource.data.orgId).role == request.resource.data.role
-              && inviteFor(request.resource.data.orgId).expiresAt > request.time)
+              && inviteFor(request.resource.data.orgId).expiresAt > request.time
+              && !existsAfter(/databases/$(db)/documents/invites/$(request.resource.data.orgId + '_' + request.auth.token.email)))
         );
       allow update: if isOwner(resource.data.orgId) && resource.data.role != 'owner'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
         && request.resource.data.role in ['admin', 'editor', 'viewer'];
-      allow delete: if signedIn() && resource.data.role != 'owner' && (
-        resource.data.uid == request.auth.uid
-        || isOwner(resource.data.orgId)
-        || (isAdmin(resource.data.orgId) && resource.data.role in ['editor', 'viewer']));
+      allow delete: if signedIn() && (
+        (resource.data.role == 'owner' && resource.data.uid == request.auth.uid
+          && !existsAfter(/databases/$(db)/documents/organizations/$(resource.data.orgId)))
+        || (resource.data.role != 'owner' && (resource.data.uid == request.auth.uid
+          || isOwner(resource.data.orgId)
+          || (isAdmin(resource.data.orgId) && resource.data.role in ['editor', 'viewer']))));
     }
-    match /source_catalog/{id} { allow read: if true; allow write: if false; }
     match /{document=**} { allow read, write: if false; }
   }
 }

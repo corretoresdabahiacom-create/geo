@@ -1,6 +1,6 @@
 import type { Censo, Consulta, Ficha, Natureza, Pais, Registro } from '../../src/tipos';
 
-export type Segredos = Partial<Record<'EUROPEANA_KEY' | 'DPLA_KEY' | 'NARA_KEY' | 'FAMILYSEARCH_KEY' | 'ANTHROPIC_API_KEY' | 'ADMIN_TOKEN', string>>;
+export type Segredos = Partial<Record<'EUROPEANA_KEY' | 'DPLA_KEY' | 'NARA_KEY' | 'FAMILYSEARCH_KEY' | 'ANTHROPIC_API_KEY' | 'ADMIN_TOKEN' | 'ADMIN_TOTP', string>>;
 /** `sobrenomes` inclui o digitado e, se a pessoa pediu, outras grafias. */
 export type Pedido = Consulta & { sobrenomes: string[]; ip: string };
 export type Saida = { registros?: Registro[]; censo?: Censo[] };
@@ -22,7 +22,8 @@ export async function json(url: string, init: RequestInit = {}, prazo = 9000): P
   if (r.status === 404) return null;
   if (!r.ok) throw new ErroFonte(r.status, r.status === 429 ? 'Limite de uso da fonte atingido' : r.status === 401 || r.status === 403 ? 'Acesso recusado pela fonte' : `HTTP ${r.status}`);
   if (!(r.headers.get('Content-Type') ?? '').includes('json')) throw new ErroFonte(r.status, 'A fonte respondeu uma página, não dados');
-  return r.json();
+  // A mensagem original do erro traria um pedaço da resposta, com nomes de pessoas.
+  return r.json().catch(() => { throw new ErroFonte(r.status, 'A fonte respondeu em formato inválido'); });
 }
 export const curto = (v: unknown, n = 160) => { const s = [v].flat().filter(Boolean).join('; ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 export const nomeCompleto = (c: Consulta) => `${c.nome} ${c.sobrenome}`.trim();

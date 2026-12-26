@@ -9,7 +9,7 @@ export const pedido = (c: Consulta, ip: string): Pedido => ({ ...c, ip, sobrenom
 
 export function limpar(s: Saida, p: Pedido): { registros: Registro[]; ocultos: number } {
   const validos = (s.registros ?? []).filter(r => r.titulo && /^https?:\/\//.test(r.url ?? ''));
-  const publicos = validos.filter(r => !r.pessoa || !podeEstarViva(r.pessoa, r.data));
+  const publicos = validos.filter(r => !r.viva && (!r.pessoa || !podeEstarViva(r.pessoa, r.data)));
   const ano = (d?: string) => +(/(?<!\d)(\d{4})(?!\d)/.exec(d ?? '')?.[1] ?? NaN);
   // Fora do período só sai quem tem ano de nascimento conhecido; sem data, fica e a comparação avisa.
   const noPeriodo = publicos.filter(r => { const n = ano(r.pessoa?.nascimento); return Number.isNaN(n) || (n >= +(p.de || 0) - 5 && n <= +(p.ate || 9999) + 5); });
@@ -29,6 +29,6 @@ export async function buscarEmTodas(p: Pedido, s: Segredos, ajustes: Map<string,
       if (!(await livre(c.id))) throw new Error('Limite por minuto desta fonte atingido');
       const saida = await c.buscar(p, s), ms = Date.now() - t;
       medir(c.id, { ms }); ev({ estado: 'ok', ms, censo: saida.censo, ...limpar(saida, p) });
-    } catch (x) { const ms = Date.now() - t; console.error(c.id, x); medir(c.id, { ms, erro: (x as Error).message }); ev({ estado: 'erro', ms }); }
+    } catch (x) { const ms = Date.now() - t; console.error(c.id, (x as Error).message); medir(c.id, { ms, erro: (x as Error).message }); ev({ estado: 'erro', ms }); }
   }));
 }

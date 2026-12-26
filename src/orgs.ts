@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, query, where, writeBatch, serverTimestamp, getDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, query, where, writeBatch, serverTimestamp, getDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { cacheGet, cacheSet } from './cache';
 import { consume } from './quota';
@@ -28,4 +28,15 @@ export async function listOrgs(uid: string): Promise<{ orgs: Org[]; fromCache: b
   }
   await cacheSet(key, orgs);
   return { orgs, fromCache: false };
+}
+
+/** Apaga do banco tudo o que é da conta. Organização de que a pessoa é dona sai inteira, com vínculos e convites. */
+export async function apagarDadosDaConta(uid: string, email: string, verificado: boolean): Promise<void> {
+  const de = (c: string, k: string, v: string) => getDocs(query(collection(db, c), where(k, '==', v))).then(s => s.docs);
+  for (const m of await de('memberships', 'uid', uid)) {
+    const { orgId, role } = m.data(); if (role !== 'owner') { await deleteDoc(m.ref); continue; }
+    for (const x of [...await de('invites', 'orgId', orgId), ...(await de('memberships', 'orgId', orgId)).filter(x => x.id !== m.id)]) await deleteDoc(x.ref);
+    const b = writeBatch(db); b.delete(doc(db, 'organizations', orgId)); b.delete(m.ref); await b.commit();
+  }
+  if (verificado) for (const x of await de('invites', 'email', email.toLowerCase())) await deleteDoc(x.ref);
 }

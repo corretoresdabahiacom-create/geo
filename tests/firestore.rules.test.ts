@@ -8,7 +8,7 @@ const DAY = 864e5;
 const future = () => Timestamp.fromMillis(Date.now() + 7 * DAY);
 const past = () => Timestamp.fromMillis(Date.now() - DAY);
 const as = (uid: string, email = `${uid}@x.com`, verified = true) =>
-  env.authenticatedContext(uid, { email, email_verified: verified }).firestore();
+  env.authenticatedContext(uid, { email, email_verified: verified, auth_time: Math.floor(Date.now() / 1000) }).firestore();
 
 const mem = (uid: string, role: string, orgId = 'o1') =>
   ({ uid, orgId, role, email: `${uid}@x.com`, createdAt: serverTimestamp() });
@@ -34,18 +34,9 @@ beforeEach(async () => {
   });
 });
 
-describe('users e catálogo', () => {
-  it('usuário acessa só o próprio perfil', async () => {
-    await assertSucceeds(setDoc(doc(as('u1'), 'users', 'u1'), { nome: 'A' }));
-    await assertFails(setDoc(doc(as('u1'), 'users', 'u2'), { nome: 'A' }));
-    await assertFails(getDoc(doc(as('u1'), 'users', 'u2')));
-  });
-  it('catálogo de fontes: leitura pública, escrita negada', async () => {
-    await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'source_catalog', 'x')));
-    await assertFails(setDoc(doc(as('own'), 'source_catalog', 'x'), { a: 1 }));
-  });
+describe('coleções fora de uso', () => {
   it('coleção desconhecida é negada', async () => {
-    await assertFails(getDoc(doc(as('own'), 'persons', 'p1')));
+    for (const c of ['persons', 'users', 'source_catalog']) { await assertFails(getDoc(doc(as('own'), c, 'own'))); await assertFails(setDoc(doc(as('own'), c, 'own'), { a: 1 })); }
   });
 });
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { User, sendEmailVerification } from 'firebase/auth';
-import { Org } from './orgs';
+import type { Org } from './orgs';
+import { mensagemDaConta } from './senha';
 import { Invite, Member, Role, acceptInvite, inviteMember, listMembers, listMyInvites, listOrgInvites,
   removeMember, revokeInvite, setRole } from './members';
 
@@ -8,7 +9,7 @@ export function VerifyBanner({ user }: { user: User }) {
   const [m, setM] = useState('');
   return (<div className="card"><b>Confirme seu e-mail</b>
     <p className="muted">Necessário para aceitar convites.</p>
-    <button onClick={async () => { await sendEmailVerification(user); setM('E-mail reenviado.'); }}>Reenviar e-mail</button>
+    <button onClick={() => sendEmailVerification(user).then(() => setM('E-mail reenviado.'), x => setM(mensagemDaConta(x)))}>Reenviar e-mail</button>
     <button onClick={async () => { await user.reload(); await user.getIdToken(true); location.reload(); }}>Já confirmei</button>
     {m && <p className="muted">{m}</p>}</div>);
 }
@@ -18,11 +19,11 @@ export function Team({ org, user }: { org: Org; user: User }) {
   const [members, setMembers] = useState<Member[]>([]); const [invites, setInvites] = useState<Invite[]>([]);
   const [email, setEmail] = useState(''); const [role, setR] = useState<Role>('viewer'); const [err, setErr] = useState('');
   const load = () => {
-    listMembers(org.id).then(setMembers).catch(x => setErr(x.message));
+    listMembers(org.id).then(setMembers).catch(x => setErr(mensagemDaConta(x)));
     if (canManage) listOrgInvites(org.id).then(setInvites).catch(() => {});
   };
   useEffect(() => { load() }, [org.id]);
-  const run = (f: () => Promise<unknown>) => async () => { setErr(''); try { await f(); load(); } catch (x) { setErr((x as Error).message); } };
+  const run = (f: () => Promise<unknown>) => async () => { setErr(''); try { await f(); load(); } catch (x) { setErr(mensagemDaConta(x)); } };
   return (<div className="card"><b>Equipe — {org.name}</b>
     {err && <p className="err">{err}</p>}
     {members.map(m => (<p key={m.id}>{m.email} <span className="muted">({m.role})</span>
@@ -47,6 +48,6 @@ export function Incoming({ user, onAccepted }: { user: User; onAccepted: () => v
   if (!list.length) return null;
   return (<div className="card"><b>Convites recebidos</b>{err && <p className="err">{err}</p>}
     {list.filter(i => i.expiresAt > new Date()).map(i => (<p key={i.id}>Papel: {i.role}{' '}
-      <button onClick={async () => { try { await acceptInvite(i, user.uid, user.email!); onAccepted(); setList(l => l.filter(x => x.id !== i.id)); } catch (x) { setErr((x as Error).message); } }}>Aceitar</button></p>))}
+      <button onClick={async () => { try { await acceptInvite(i, user.uid, user.email!); onAccepted(); setList(l => l.filter(x => x.id !== i.id)); } catch (x) { setErr(mensagemDaConta(x)); } }}>Aceitar</button></p>))}
   </div>);
 }

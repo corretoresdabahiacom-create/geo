@@ -1,9 +1,10 @@
 import { type ChangeEvent, useState } from 'react';
 import { api } from './api';
-import type { Guardar } from './App';
-import { aplicar, daFamilia, type Documento, type Escolha, nomeDe, parecidas, type Pessoa } from './familia';
+import type { Guardar, Procurar } from './App';
+import { Evidencias } from './Busca';
+import { aplicar, daFamilia, type Documento, fichaCitada, type Escolha, nomeDe, parecidas, type Pessoa } from './familia';
 import { separar } from './nomes';
-import { type Consulta, NATUREZAS, PAPEIS, type Transcricao } from './tipos';
+import { NATUREZAS, PAPEIS, type Transcricao } from './tipos';
 import { NIVEIS } from './vinculo';
 
 /** Reduz para no máximo 2000 px: manuscrito continua legível e o envio fica leve. */
@@ -15,7 +16,7 @@ async function preparar(f: File): Promise<string> {
   return tela.toDataURL('image/jpeg', .85);
 }
 const CONFIANCA = { alta: 'alta', media: 'média', baixa: 'baixa' };
-type Props = { pessoas: Pessoa[]; guardar: Guardar; documentos: Documento[]; guardarDocs: (l: Documento[]) => void; procurar: (c: Partial<Consulta>) => void };
+type Props = { pessoas: Pessoa[]; guardar: Guardar; documentos: Documento[]; guardarDocs: (l: Documento[]) => void; procurar: Procurar };
 
 export function Leitura({ pessoas, guardar, documentos, guardarDocs, procurar }: Props) {
   const [imagem, setImagem] = useState(''), [doc, setDoc] = useState<Documento | null>(null), [escolhas, setEscolhas] = useState<Record<number, string>>({});
@@ -38,7 +39,7 @@ export function Leitura({ pessoas, guardar, documentos, guardarDocs, procurar }:
     const lista: Escolha[] = Object.entries(escolhas).map(([i, alvo]) => ({ citada: doc.t.pessoas[+i], alvo })), antes = new Set(pessoas.map(p => p.id));
     const r = aplicar(doc.t, lista, pessoas, doc.conferida); guardar(r.pessoas, `Incluiu dados de: ${doc.t.tipo}`);
     mudar({ ...doc, pessoas: [...new Set([...doc.pessoas, ...lista.map(e => e.alvo).filter(Boolean), ...r.pessoas.filter(p => !antes.has(p.id)).map(p => p.id)])] });
-    setEscolhas({}); setAviso(['Vínculos aprovados e gravados na árvore.', ...r.avisos].join(' '));
+    setEscolhas({}); setAviso(['Vínculos aprovados e gravados na árvore. Veja em Árvore, Prova da ligação.', ...r.avisos].join(' '));
   }
   return (<section>
     <h2>Ler documento antigo</h2>
@@ -58,11 +59,12 @@ export function Leitura({ pessoas, guardar, documentos, guardarDocs, procurar }:
       {t.lugares.length > 0 && <p>Lugares citados: {t.lugares.join('; ')}.</p>}{t.datas.length > 0 && <p>Datas citadas: {t.datas.join('; ')}.</p>}
       <label className="marcar"><input type="checkbox" checked={doc.conferida} onChange={e => mudar({ ...doc, conferida: e.target.checked })} />Conferi a transcrição com o original</label>
       {t.pessoas.length > 0 && <><h3>Pessoas e vínculos propostos</h3><p>Marque só o que você confirma. Nada entra na árvore sem a sua aprovação.</p>
-        <ul className="proposta">{t.pessoas.map((p, i) => { const s = separar(p.nome), ja = parecidas({ nome: p.nome }, pessoas), sel = escolhas[i];
-          return (<li key={i}><label className="marcar"><input type="checkbox" checked={sel !== undefined} onChange={e => { const x = { ...escolhas }; if (e.target.checked) x[i] = ''; else delete x[i]; setEscolhas(x); }} />
+        <ul className="proposta">{t.pessoas.map((p, i) => { const s = separar(p.nome), ja = parecidas(fichaCitada(t, p), pessoas), sel = escolhas[i];
+          return (<li key={i}><label className="marcar"><input type="checkbox" checked={sel !== undefined} onChange={e => { const x = { ...escolhas }; if (e.target.checked) x[i] = ja[0]?.v.nivel === 'forte' ? ja[0].p.id : ''; else delete x[i]; setEscolhas(x); }} />
             <input aria-label="Nome" value={p.nome} onChange={e => mt({ pessoas: t.pessoas.map((q, j) => j === i ? { ...q, nome: e.target.value } : q) })} /></label>
             <select aria-label={`Papel de ${p.nome}`} value={p.papel} onChange={e => mt({ pessoas: t.pessoas.map((q, j) => j === i ? { ...q, papel: e.target.value as typeof p.papel } : q) })}>{Object.entries(PAPEIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             {sel !== undefined && <select aria-label={`Ficha de ${p.nome}`} value={sel} onChange={e => setEscolhas({ ...escolhas, [i]: e.target.value })}><option value="">criar ficha nova</option>{ja.map(({ p: x, v }) => <option key={x.id} value={x.id}>é {nomeDe(x)}, da árvore ({NIVEIS[v.nivel].toLowerCase()})</option>)}{pessoas.filter(x => !ja.some(j => j.p.id === x.id)).map(x => <option key={x.id} value={x.id}>é {nomeDe(x)}, da árvore</option>)}</select>}
+            {sel && ja.some(j => j.p.id === sel) && <Evidencias v={ja.find(j => j.p.id === sel)!.v} />}
             <p>{[p.idade && `idade: ${p.idade}`, p.profissao, p.nacionalidade, p.origem, !daFamilia(p) && 'não cria parentesco'].filter(Boolean).join('; ')} <button className="link" onClick={() => procurar(s)}>Buscar</button></p></li>); })}</ul>
         <button disabled={!Object.keys(escolhas).length} onClick={incluir}>Aprovar e gravar na árvore</button></>}
       <p role="status" className="aviso-linha">{aviso}</p></div>}

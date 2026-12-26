@@ -1,4 +1,4 @@
-import { type Pessoa, pessoaVazia, nomeDe } from './familia';
+import { fonteVazia, type Pessoa, pessoaVazia, nomeDe } from './familia';
 import { NATUREZAS } from './tipos';
 
 const MESES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -79,7 +79,7 @@ export function deGedcom(textoGed: string): Pessoa[] {
     for (const c of CHIL) { const x = pessoas.get(c); if (x) { x.pai ||= h?.id ?? ''; x.mae ||= w?.id ?? ''; } }
   }
   const porNome = Object.fromEntries(Object.entries(NATUREZAS).map(([k, v]) => [v, k as keyof typeof NATUREZAS]));
-  for (const [x, id] of usos) { const g = fontes.get(id), [nat, url = ''] = (g?.nota ?? '').split(' | '); x.fontes.push({ tipo: 'outro', texto: g?.texto || id, url: url.startsWith('http') ? url : '', natureza: porNome[nat] ?? 'nao_verificada' }); }
+  for (const [x, id] of usos) { const g = fontes.get(id), [nat, url = ''] = (g?.nota ?? '').split(' | '); x.fontes.push({ ...fonteVazia(), tipo: 'outro', texto: g?.texto || id, url: url.startsWith('http') ? url : '', natureza: porNome[nat] ?? 'nao_verificada' }); }
   return [...pessoas.values()];
 }
 

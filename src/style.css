@@ -56,7 +56,7 @@ button.link{background:none;border:0;color:var(--lacre);padding:.2rem .8rem .2re
 .acoes{display:flex;flex-wrap:wrap;gap:.7rem;margin:1rem 0}
 .card{border:1px solid var(--linha);outline:1px solid var(--linha);outline-offset:3px;padding:1.2rem;margin:1.4rem 3px}
 .card>button,.card input,.card>select{margin:.3rem .5rem .3rem 0}
-.ficha{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.6rem 1.4rem}.ficha h3,.larga{grid-column:1/-1;margin:0}
+.ficha{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));gap:.6rem 1.4rem}.ficha h3,.larga{grid-column:1/-1;margin:0}
 .ramos,.ramos ul{list-style:none;padding:0}.ramos ul{margin-left:1.4rem;border-left:1.5px solid var(--linha);padding-left:1.4rem}
 .ramos li{position:relative}.ramos ul>li::before{content:"";position:absolute;left:-1.4rem;top:1.6rem;width:1.2rem;border-top:1.5px solid var(--linha)}
 .pessoa{display:grid;text-align:left;background:#fff3;color:var(--tinta);border-color:var(--linha)}.pessoa:hover{color:#f1e2c0}.pessoa small{font:italic .95rem Fell,serif;opacity:.85}
@@ -74,7 +74,7 @@ footer{border-top:1px solid var(--linha);margin-top:2.5rem;padding-top:1rem;font
 /* Motor internacional: selos, filtros, linha do tempo, mapa. */
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.5rem}summary::before{content:"❧";color:var(--lacre)}
 .termo .avancada{grid-column:1/-1;font-size:1.15rem;line-height:1.4}.termo .avancada input:not([type=checkbox]){width:100%;display:block}
-.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.6rem 1.4rem;margin:1rem 0}
+.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:.6rem 1.4rem;margin:1rem 0}
 input[type=checkbox]{width:1.3rem;height:1.3rem;min-height:0;accent-color:var(--lacre);flex:none}input[type=range]{accent-color:var(--lacre);padding:0;border:0}
 .marcar{display:flex;align-items:center;gap:.6rem;min-height:44px}.marcar select{width:auto}
 .selo{font:1rem/1.2 var(--mao);padding:.15rem .6rem;border:1.5px solid currentColor;border-radius:3px 6px 4px 5px;white-space:nowrap}
@@ -88,6 +88,7 @@ fieldset{border:1px solid var(--linha);margin:0;min-width:0}.linha{display:flex;
 .proposta li{border-bottom:1px dotted var(--linha);padding:.5rem 0}.proposta select{width:auto;max-width:100%}
 .pontos li b{font-family:var(--mao);font-weight:400;display:inline-block;min-width:6.5rem}.pontos .contra b{color:#8c1a10}.pontos .favor b{color:#2f4a1e}.pontos .verificar b{color:#6b4306}
 .tempo{list-style:none;padding:0;border-left:2px solid var(--linha);margin-left:.4rem}.tempo li{display:grid;grid-template-columns:4rem 1fr;gap:.6rem;padding-left:1.2rem;position:relative}.tempo li::before{content:"";position:absolute;left:-.42rem;top:.55rem;width:.7rem;height:.7rem;border-radius:50%;background:var(--desbotada)}
+.cadeia{padding-left:1.6rem}.cadeia>li{border-bottom:1px dotted var(--linha);padding-bottom:.7rem}.cadeia h4{margin:.4rem 0}.linha details{flex:1 1 100%;min-width:0}.linha .ficha input{width:100%}.card.ficha input,.card.ficha select,.card.ficha textarea{margin-right:0}
 .tempo b{font:1.2rem var(--mao)}.tempo .alerta{color:#8c1a10}.tempo .alerta::before{background:var(--lacre)}
 .mapa{width:100%;background:#d9c08c66;border:1px solid var(--linha)}.mapa .terra{fill:#b8945a66;stroke:#6e4a24}.mapa polyline{fill:none;stroke:var(--lacre)}.mapa circle{fill:var(--lacre)}
 .verbete{break-inside:avoid;border-top:1px dotted var(--linha)}h4{font:1.25rem var(--mao);margin:.8rem 0 .2rem}label{display:block}

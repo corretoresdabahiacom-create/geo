@@ -2,14 +2,17 @@
   "name": "geoneologia",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application", "html_handling": "none", "run_worker_first": ["/api/*"] },
   "ai": { "binding": "AI" },
   "d1_databases": [{ "binding": "DB", "database_name": "geneabrasil", "database_id": "9027105a-60be-4ac8-9686-46b2eb9c5ee6", "migrations_dir": "migrations" }],
-  "vars": { "LIMITE_CLAUDE_DIA": "50", "MODELO_CLAUDE": "claude-haiku-5-5" },
+  "preview_urls": false,
+  "vars": { "LIMITE_IA_DIA": "400", "LIMITE_CLAUDE_DIA": "50", "MODELO_CLAUDE": "claude-haiku-5-5" },
   "ratelimits": [
     { "name": "LIMITE_BUSCA", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } },
     { "name": "LIMITE_IA", "namespace_id": "7302", "simple": { "limit": 5, "period": 60 } },
-    { "name": "LIMITE_FONTE", "namespace_id": "7303", "simple": { "limit": 60, "period": 60 } }
+    { "name": "LIMITE_FONTE", "namespace_id": "7303", "simple": { "limit": 60, "period": 60 } },
+    { "name": "LIMITE_ADMIN", "namespace_id": "7304", "simple": { "limit": 5, "period": 60 } }
   ],
-  "observability": { "enabled": true }
+  // Sem registro de cada pedido: o endereço da busca contém os nomes pesquisados.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }

@@ -1,19 +1,21 @@
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 import { api } from './api';
-import type { Guardar } from './App';
+import type { Guardar, Procurar } from './App';
 import { cacheGet, cacheSet } from './cache';
-import { ancestrais, descendentes, type Documento, DOCUMENTOS, type Fonte, marcos, type Mudanca, nomeDe, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from './familia';
+import { ancestrais, baixar, descendentes, type Documento, DOCUMENTOS, type Fonte, fonteVazia, marcos, type Mudanca, nomeDe, parentesco, type Pessoa, pessoaVazia, podeEstarViva, semVivos } from './familia';
+import { Ligacao } from './Ligacao';
 import { deGedcom, deGedcomX, paraGedcom, paraGedcomX } from './gedcom';
 import { semAcento } from './nomes';
-import { type Consulta, NATUREZAS, type Natureza } from './tipos';
+import { NATUREZAS, type Natureza } from './tipos';
 import { MUNDO } from './mundo';
 import { anoDe } from './vinculo';
 
-type Props = { pessoas: Pessoa[]; guardar: Guardar; procurar: (c: Partial<Consulta>) => void; historico: Mudanca[]; documentos: Documento[] };
-const VISTAS = { ascendente: 'Antepassados', descendente: 'Descendentes', geracoes: 'Por gerações', tempo: 'Linha do tempo', mapa: 'Mapa de migração', cemiterios: 'Sepultamentos', relatorio: 'Relatório' } as const;
+type Props = { pessoas: Pessoa[]; guardar: Guardar; procurar: Procurar; historico: Mudanca[]; documentos: Documento[] };
+const VISTAS = { prova: 'Prova da ligação', ascendente: 'Antepassados', descendente: 'Descendentes', geracoes: 'Por gerações', tempo: 'Linha do tempo', mapa: 'Mapa de migração', cemiterios: 'Sepultamentos', relatorio: 'Relatório' } as const;
 type Vista = keyof typeof VISTAS;
 const CAMPOS = [['nome', 'Nome'], ['sobrenome', 'Sobrenome'], ['nascimento', 'Nascimento'], ['local', 'Lugar de nascimento'], ['casamento', 'Casamento'], ['obito', 'Falecimento'], ['localObito', 'Lugar do falecimento'], ['sepultamento', 'Cemitério ou lugar de sepultamento'], ['profissao', 'Profissão'], ['nacionalidade', 'Nacionalidade'], ['naturalizacao', 'Data de naturalização']] as const;
-const baixar = (nome: string, texto: string, tipo = 'text/plain') => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: tipo })); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+/** Com a grafia do documento: é o que permite comparar um registro com o outro. */
+const CITADOS = [['nome', 'Nome como está escrito'], ['pai', 'Pai citado'], ['mae', 'Mãe citada'], ['conjuge', 'Cônjuge citado'], ['nascimento', 'Nascimento ou idade convertida em ano'], ['local', 'Cidade de origem']] as const;
 const resumo = (p: Pessoa) => [p.nascimento, p.local].filter(Boolean).join(', ');
 
 function Mapa({ pessoas }: { pessoas: Pessoa[] }) {
@@ -106,8 +108,9 @@ export function Arvore({ pessoas, guardar, procurar, historico, documentos }: Pr
       <fieldset className="larga"><legend>Mudanças de lugar</legend>{E.eventos.map((v, i) => { const m = (x: object) => muda({ eventos: E.eventos.map((w, j) => j === i ? { ...w, ...x } : w) }); return <div className="linha" key={i}><input aria-label="O que houve" placeholder="chegada, residência…" value={v.texto} onChange={e => m({ texto: e.target.value })} /><input aria-label="Data" placeholder="data" value={v.data} onChange={e => m({ data: e.target.value })} /><input aria-label="Lugar" placeholder="lugar" value={v.lugar} onChange={e => m({ lugar: e.target.value })} /><button type="button" className="link" onClick={() => muda({ eventos: E.eventos.filter((_, j) => j !== i) })}>Tirar</button></div>; })}
         <button type="button" className="link" onClick={() => muda({ eventos: [...E.eventos, { data: '', lugar: '', texto: '' }] })}>Acrescentar</button></fieldset>
       <fieldset className="larga"><legend>Fontes e documentos</legend>{E.fontes.map((f, i) => <div className="linha" key={i}><select aria-label="Tipo de documento" value={f.tipo} onChange={e => mudaFonte(i, { tipo: e.target.value as Fonte['tipo'] })}>{Object.entries(DOCUMENTOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><input aria-label="Descrição" placeholder="livro, folha, cartório" value={f.texto} onChange={e => mudaFonte(i, { texto: e.target.value })} />
-        <select aria-label="Verificação" value={f.natureza} onChange={e => mudaFonte(i, { natureza: e.target.value as Natureza })}>{Object.entries(NATUREZAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>{/^https?:/.test(f.url) && <a href={f.url} target="_blank" rel="noreferrer">abrir</a>}<button type="button" className="link" onClick={() => muda({ fontes: E.fontes.filter((_, j) => j !== i) })}>Tirar</button></div>)}
-        <button type="button" className="link" onClick={() => muda({ fontes: [...E.fontes, { tipo: 'nascimento', texto: '', url: '', natureza: 'usuario' }] })}>Acrescentar</button>{docs.length > 0 && <p>Documentos lidos: {docs.map(d => d.t.tipo).join(', ')}. Abra em Ler documento.</p>}</fieldset>
+        <select aria-label="Verificação" value={f.natureza} onChange={e => mudaFonte(i, { natureza: e.target.value as Natureza })}>{Object.entries(NATUREZAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>{/^https?:/.test(f.url) && <a href={f.url} target="_blank" rel="noreferrer">abrir</a>}<button type="button" className="link" onClick={() => muda({ fontes: E.fontes.filter((_, j) => j !== i) })}>Tirar</button>
+        <details className="larga"><summary>O que este documento diz</summary><div className="ficha">{CITADOS.map(([k, r]) => <label key={k}>{r}<input value={f.ficha[k] ?? ''} onChange={e => mudaFonte(i, { ficha: { ...f.ficha, [k]: e.target.value } })} /></label>)}<label>Data do documento<input value={f.data} onChange={e => mudaFonte(i, { data: e.target.value })} /></label><label>Lugar do documento<input value={f.lugar} onChange={e => mudaFonte(i, { lugar: e.target.value })} /></label><label>Endereço na internet<input type="url" value={f.url} onChange={e => mudaFonte(i, { url: e.target.value })} /></label></div></details></div>)}
+        <button type="button" className="link" onClick={() => muda({ fontes: [...E.fontes, fonteVazia()] })}>Acrescentar</button>{docs.length > 0 && <p>Documentos lidos: {docs.map(d => d.t.tipo).join(', ')}. Abra em Ler documento.</p>}</fieldset>
       <label className="larga">Notas<textarea rows={3} value={E.notas} onChange={e => muda({ notas: e.target.value })} /></label>
       <div className="acoes larga"><button>Salvar</button>
         {(E.sobrenome || E.nome) && <button type="button" onClick={() => { const n = anoDe(E.nascimento); procurar({ nome: E.nome, sobrenome: E.sobrenome, lugar: E.local.split(',')[0], de: n ? String(n - 3) : '', ate: n ? String(n + 3) : '', pai: mapa.get(E.pai)?.nome ?? '', mae: mapa.get(E.mae)?.nome ?? '' }); }}>Procurar registros</button>}
@@ -118,6 +121,7 @@ export function Arvore({ pessoas, guardar, procurar, historico, documentos }: Pr
       <label>Parentesco com<select value={comparada} onChange={e => setComparada(e.target.value)}><option value="">escolha…</option>{pessoas.filter(p => p.id !== inicio.id).map(p => <option key={p.id} value={p.id}>{nomeDe(p)}</option>)}</select></label></div>
       {mapa.get(comparada) && comparada !== inicio.id && <p className="aviso-linha">{(g => g ? `${nomeDe(mapa.get(comparada)!)} é ${g} de ${nomeDe(inicio)}.` : `Não há parentesco registrado entre ${nomeDe(mapa.get(comparada)!)} e ${nomeDe(inicio)}. Sobrenome igual não basta.`)(parentesco(mapa.get(comparada)!, inicio, pessoas))}</p>}
       {(vista === 'ascendente' || vista === 'descendente') && <ul className="ramos">{ramo(inicio, 'início', [inicio.id], vista === 'ascendente')}</ul>}
+      {vista === 'prova' && <Ligacao pessoas={pessoas} pessoa={inicio} procurar={procurar} />}
       {vista === 'geracoes' && geracoes()}{vista === 'cemiterios' && sepulturas()}{vista === 'mapa' && <Mapa pessoas={pessoas} />}{vista === 'relatorio' && <Relatorio pessoas={pessoas} raiz={inicio} />}
       {vista === 'tempo' && <ol className="tempo">{marcos(pessoas).map((m, i) => <li key={i}><b>{m.ano ?? 's/d'}</b><span>{nomeDe(m.p)}: {[m.texto, m.lugar, m.data !== String(m.ano) && m.data].filter(Boolean).join(', ')}</span></li>)}</ol>}</>
       : <p>Comece por você: crie sua ficha, depois a dos seus pais, e ligue um ao outro.</p>}

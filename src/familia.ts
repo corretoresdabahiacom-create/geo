@@ -4,7 +4,10 @@ import { separar } from './nomes';
 import { anoDe, comparar, type Vinculo } from './vinculo';
 
 export const DOCUMENTOS = { nascimento: 'nascimento ou batismo', casamento: 'casamento', obito: 'óbito', naturalizacao: 'naturalização', imigracao: 'imigração', outro: 'outro' } as const;
-export type Fonte = { tipo: keyof typeof DOCUMENTOS; texto: string; url: string; natureza: Natureza };
+export const fichaVazia = (): Required<Ficha> => ({ nome: '', nascimento: '', local: '', obito: '', localObito: '', sepultamento: '', casamento: '', pai: '', mae: '', conjuge: '', profissao: '', nacionalidade: '' });
+/** `ficha` é o que o documento diz da pessoa, com a grafia dele: é o que permite ligar um registro a outro. */
+export type Fonte = { tipo: keyof typeof DOCUMENTOS; texto: string; url: string; natureza: Natureza; data: string; lugar: string; ficha: Ficha };
+export const fonteVazia = (): Fonte => ({ tipo: 'nascimento', texto: '', url: '', natureza: 'usuario', data: '', lugar: '', ficha: fichaVazia() });
 export type Evento = { data: string; lugar: string; texto: string };
 export type Pessoa = {
   id: string; nome: string; sobrenome: string; sexo: '' | 'M' | 'F'; nascimento: string; local: string; obito: string; localObito: string; sepultamento: string; casamento: string; profissao: string;
@@ -14,8 +17,15 @@ export const pessoaVazia = (): Pessoa => ({ id: crypto.randomUUID(), nome: '', s
   nacionalidade: '', naturalizacao: '', pai: '', mae: '', conjuges: [], notas: '', viva: '', eventos: [], fontes: [] });
 export const nomeDe = (p: Pessoa) => `${p.nome} ${p.sobrenome}`.trim() || 'Sem nome';
 
-// Fichas gravadas por versões anteriores ganham os campos novos vazios.
-export const lerArvore = async () => ((await cacheGet<Partial<Pessoa>[]>('arvore')) ?? []).map(p => ({ ...pessoaVazia(), ...p }));
+/** Dá a um valor de fora (cópia restaurada, versão antiga) a forma do modelo: campo que falta ou com tipo errado volta ao padrão. */
+export function moldar<T>(m: T, v: any): T {
+  if (Array.isArray(m)) return (Array.isArray(v) ? v.slice(0, 50000).map(x => moldar(m[0], x)) : []) as T;
+  if (m && typeof m === 'object') return Object.fromEntries(Object.entries(m).map(([k, x]) => [k, moldar(x, v?.[k])])) as T;
+  return typeof v === typeof m ? v : m;
+}
+const MOLDE_PESSOA: Pessoa = { ...pessoaVazia(), conjuges: [''], eventos: [{ data: '', lugar: '', texto: '' }], fontes: [fonteVazia()] };
+export const moldarArvore = (v: unknown): Pessoa[] => moldar([MOLDE_PESSOA], v).map(p => p.id === MOLDE_PESSOA.id ? { ...p, id: crypto.randomUUID() } : p);
+export const lerArvore = async () => moldarArvore(await cacheGet('arvore'));
 export type Mudanca = { quando: string; acao: string; antes: Pessoa[] };
 export const lerHistorico = async () => (await cacheGet<Mudanca[]>('historico')) ?? [];
 export async function gravarArvore(l: Pessoa[], acao: string, antes: Pessoa[]) {
@@ -87,22 +97,39 @@ const tipoFonte = (t: string): Fonte['tipo'] => /batis|nasc/i.test(t) ? 'nascime
 export function deRegistro(r: Registro): Partial<Pessoa> {
   const f = r.pessoa;
   return { ...separar(f?.nome ?? r.titulo), nascimento: f?.nascimento ?? '', local: f?.local ?? '', obito: f?.obito ?? '', localObito: f?.localObito ?? '', sepultamento: f?.sepultamento ?? '', casamento: f?.casamento ?? '', profissao: f?.profissao ?? '', nacionalidade: f?.nacionalidade ?? '',
-    notas: [f?.pai && `Pai citado: ${f.pai}`, f?.mae && `Mãe citada: ${f.mae}`, f?.conjuge && `Cônjuge citado: ${f.conjuge}`].filter(Boolean).join('\n'), fontes: [{ tipo: tipoFonte(r.titulo), texto: `${r.titulo}. ${r.instituicao}`, url: r.url, natureza: r.natureza }] };
+    notas: [f?.pai && `Pai citado: ${f.pai}`, f?.mae && `Mãe citada: ${f.mae}`, f?.conjuge && `Cônjuge citado: ${f.conjuge}`].filter(Boolean).join('\n'), fontes: [{ ...fonteVazia(), tipo: r.tipo === 'imigracao' ? 'imigracao' : tipoFonte(r.titulo), texto: `${r.titulo}. ${r.instituicao}`, url: r.url, natureza: r.natureza, data: r.data ?? '', lugar: r.local ?? '', ficha: { ...fichaVazia(), ...f } }] };
+}
+/** Junta um registro a quem já está na árvore: acrescenta a fonte e só preenche o que estava vazio. */
+export function juntar(p: Pessoa, r: Registro): Pessoa {
+  const x = deRegistro(r), vazios = Object.fromEntries((['nascimento', 'local', 'obito', 'localObito', 'sepultamento', 'casamento', 'profissao', 'nacionalidade'] as const).filter(k => !p[k] && x[k]).map(k => [k, x[k]]));
+  return { ...p, ...vazios, fontes: p.fontes.some(f => f.url === r.url) ? p.fontes : [...p.fontes, ...x.fontes!] };
+}
+
+/** O que a transcrição diz de cada pessoa citada, com os parentes pela posição no documento. */
+const PARENTES: Partial<Record<Papel, [pai: Papel | '', mae: Papel | '', conjuge: Papel | '']>> = { principal: ['pai', 'mae', 'conjuge'], pai: ['avo_paterno', 'avo_paterna', 'mae'], mae: ['avo_materno', 'avo_materna', 'pai'], conjuge: ['', '', 'principal'], filho: ['principal', 'conjuge', ''] };
+export function fichaCitada(t: Transcricao, c: Citada, chefeMulher = false): Ficha {
+  const nome = (k: Papel | '') => (k && t.pessoas.find(p => p.papel === k)?.nome) || '', [a, b, cj] = PARENTES[c.papel] ?? ['', '', ''], [pai, mae] = c.papel === 'filho' && chefeMulher ? [b, a] : [a, b];
+  const tipo = tipoFonte(t.tipo), eu = c.papel === 'principal', ano = anoDe(t.evento.data), idade = +(/^\D*(\d{1,3})(?!\d)(?!\s*(m[eê]s|dia))/i.exec(c.idade)?.[1] ?? NaN);
+  return { ...fichaVazia(), nome: c.nome, pai: nome(pai), mae: nome(mae), conjuge: nome(cj), profissao: c.profissao, nacionalidade: c.nacionalidade, local: c.origem || (eu && tipo === 'nascimento' ? t.evento.lugar : ''),
+    nascimento: eu && tipo === 'nascimento' ? t.evento.data : ano && idade ? `c. ${ano - idade}` : '', casamento: tipo === 'casamento' && (eu || c.papel === 'conjuge') ? t.evento.data : '', obito: eu && tipo === 'obito' ? t.evento.data : '' };
 }
 
 export type Escolha = { citada: Citada; alvo: string }; // alvo: '' = nova pessoa, ou o id de uma ficha existente
-const FAMILIA: Papel[] = ['principal', 'pai', 'mae', 'conjuge', 'avo_paterno', 'avo_paterna', 'avo_materno', 'avo_materna'];
+const FAMILIA: Papel[] = ['principal', 'pai', 'mae', 'conjuge', 'avo_paterno', 'avo_paterna', 'avo_materno', 'avo_materna', 'filho'];
 export const daFamilia = (c: Citada) => FAMILIA.includes(c.papel);
 /** Aplica à árvore só o que a pessoa aprovou. Vínculo já registrado nunca é trocado: vira aviso. */
 export function aplicar(t: Transcricao, escolhas: Escolha[], l: Pessoa[], conferida: boolean): { pessoas: Pessoa[]; avisos: string[] } {
-  const lista = l.map(p => ({ ...p })), avisos: string[] = [], porPapel = new Map<Papel, Pessoa>();
-  const fonte: Fonte = { tipo: tipoFonte(t.tipo), texto: `${t.tipo}: ${t.resumo}`, url: '', natureza: conferida ? 'documental' : 'transcrita' };
+  const lista = l.map(p => ({ ...p })), avisos: string[] = [], porPapel = new Map<Papel, Pessoa>(), filhos: Pessoa[] = [];
+  const chefeMulher = lista.find(x => x.id === escolhas.find(e => e.citada.papel === 'principal')?.alvo)?.sexo === 'F';
+  const fonte: Fonte = { ...fonteVazia(), data: t.evento.data, lugar: t.evento.lugar, tipo: tipoFonte(t.tipo), texto: `${t.tipo}: ${t.resumo}`, url: '', natureza: conferida ? 'documental' : 'transcrita' };
   for (const { citada: c, alvo } of escolhas) {
     let p = lista.find(x => x.id === alvo); const S: Record<string, Pessoa['sexo']> = { pai: 'M', mae: 'F', avo_paterno: 'M', avo_paterna: 'F', avo_materno: 'M', avo_materna: 'F' };
     if (!p) { p = { ...pessoaVazia(), ...separar(c.nome) }; lista.push(p); }
-    p.sexo ||= S[c.papel] ?? ''; p.profissao ||= c.profissao; p.nacionalidade ||= c.nacionalidade; p.fontes = [...p.fontes, fonte];
+    p.sexo ||= S[c.papel] ?? ''; p.profissao ||= c.profissao; p.nacionalidade ||= c.nacionalidade; // O batismo do filho cita o pai, mas não é o batismo do pai: para ele o documento conta só como citação.
+    const dele = c.papel === 'principal' || fonte.tipo === 'imigracao' || (fonte.tipo === 'casamento' && c.papel === 'conjuge');
+    p.fontes = [...p.fontes, { ...fonte, tipo: dele ? fonte.tipo : 'outro', ficha: fichaCitada(t, c, chefeMulher) }];
     if (c.origem && c.papel !== 'principal') p.local ||= c.origem;
-    porPapel.set(c.papel, p);
+    if (c.papel === 'filho') filhos.push(p); else porPapel.set(c.papel, p);
   }
   const P = (k: Papel) => porPapel.get(k), eu = P('principal');
   const por = (p: Pessoa | undefined, k: 'pai' | 'mae' | 'nascimento' | 'obito' | 'casamento' | 'local', v?: string) => {
@@ -113,12 +140,13 @@ export function aplicar(t: Transcricao, escolhas: Escolha[], l: Pessoa[], confer
   };
   por(eu, 'pai', P('pai')?.id); por(eu, 'mae', P('mae')?.id);
   por(P('pai'), 'pai', P('avo_paterno')?.id); por(P('pai'), 'mae', P('avo_paterna')?.id); por(P('mae'), 'pai', P('avo_materno')?.id); por(P('mae'), 'mae', P('avo_materna')?.id);
+  for (const f of filhos) { por(f, chefeMulher ? 'mae' : 'pai', eu?.id); por(f, chefeMulher ? 'pai' : 'mae', P('conjuge')?.id); }
   const c = P('conjuge'); if (eu && c && !eu.conjuges.includes(c.id)) { eu.conjuges = [...eu.conjuges, c.id]; if (!c.conjuges.includes(eu.id)) c.conjuges = [...c.conjuges, eu.id]; }
   const { data, lugar } = t.evento;
   if (fonte.tipo === 'nascimento') { por(eu, 'nascimento', data); por(eu, 'local', lugar); }
   if (fonte.tipo === 'casamento') { por(eu, 'casamento', data); por(c, 'casamento', data); }
   if (fonte.tipo === 'obito') { por(eu, 'obito', data); if (eu && lugar) eu.localObito ||= lugar; }
-  if (fonte.tipo === 'imigracao' && eu) eu.eventos = [...eu.eventos, { data, lugar, texto: t.tipo }];
+  if (fonte.tipo === 'imigracao') for (const p of [eu, c, ...filhos]) if (p) p.eventos = [...p.eventos, { data, lugar, texto: t.tipo }];
   if (fonte.tipo === 'naturalizacao' && eu) eu.naturalizacao ||= data;
   return { pessoas: lista, avisos };
 }
@@ -129,5 +157,10 @@ export const marcos = (l: Pessoa[]): Marco[] => l.flatMap(p => [
 ].filter(m => m.data || m.lugar).map(m => ({ ...m, ano: anoDe(m.data), p }))).sort((a, b) => (a.ano ?? 9999) - (b.ano ?? 9999));
 
 export type Documento = { id: string; quando: string; imagem: string; t: Transcricao; conferida: boolean; pessoas: string[] };
-export const lerDocumentos = async () => (await cacheGet<Documento[]>('documentos')) ?? [];
+const MOLDE_DOC: Documento = { id: '', quando: '', imagem: '', conferida: false, pessoas: [''], t: { tipo: '', resumo: '', literal: '', moderna: '', confianca: 'baixa', motor: '', evento: { data: '', lugar: '' }, datas: [''], lugares: [''], duvidas: [''],
+  pessoas: [{ nome: '', papel: 'outro', idade: '', profissao: '', nacionalidade: '', origem: '' }] } };
+export const moldarDocumentos = (v: unknown): Documento[] => moldar([MOLDE_DOC], v).filter(d => d.id && /^data:image\//.test(d.imagem));
+export const lerDocumentos = async () => moldarDocumentos(await cacheGet('documentos'));
 export const gravarDocumentos = (l: Documento[]) => cacheSet('documentos', l);
+
+export const baixar = (nome: string, texto: string, tipo = 'text/plain') => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: tipo })); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
