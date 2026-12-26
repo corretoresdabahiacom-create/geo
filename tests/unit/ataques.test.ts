@@ -1,32 +1,36 @@
 // Invasões simuladas contra a API, com dados fictícios e banco SQLite real em memória.
-import { createHmac } from 'node:crypto';
+import { createSign, generateKeyPairSync } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../src/cache', () => ({ cacheGet: vi.fn(), cacheSet: vi.fn() }));
 import worker, { type Env } from '../../worker/index';
-import { conferirCodigo, origemDe, rede } from '../../worker/acesso';
+import { contaDoLogin, google, origemDe, rede } from '../../worker/acesso';
 import { moldarArvore, moldarDocumentos } from '../../src/familia';
 import { mensagemDaConta, problemaDaSenha } from '../../src/senha';
 import { bancoReal } from './d1';
 
-const SITE = 'https://geneabrasil.test', B32 = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', livre = { limit: async () => ({ success: true }) };
-const codigo = (t = Date.now()) => { const m = Buffer.alloc(8); m.writeUInt32BE(Math.floor(t / 30000), 4); const h = createHmac('sha1', '12345678901234567890').update(m).digest(), i = h[19] & 15; return String((h.readUInt32BE(i) & 0x7fffffff) % 1e6).padStart(6, '0'); };
-const env = (x: Partial<Env> = {}) => ({ AI: { run: vi.fn(async () => ({ response: 'ok' })) }, DB: bancoReal(), LIMITE_BUSCA: livre, LIMITE_IA: livre, LIMITE_FONTE: livre, LIMITE_ADMIN: livre, LIMITE_IA_DIA: '400', ADMIN_TOKEN: 'senha-de-teste', ADMIN_TOTP: B32, ...x }) as Env & { DB: ReturnType<typeof bancoReal> };
+const SITE = 'https://geneabrasil.test', livre = { limit: async () => ({ success: true }) };
+const par = generateKeyPairSync('rsa', { modulusLength: 2048 }), outro = generateKeyPairSync('rsa', { modulusLength: 2048 });
+/** Login assinado como o Firebase assina; `x` troca o que se quiser falsificar. */
+const login = (x: Record<string, unknown> = {}, chave = par.privateKey, cab: object = {}) => { const n = Math.floor(Date.now() / 1000), j = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url'), t = `${j({ alg: 'RS256', kid: 'k1', ...cab })}.${j({ iss: 'https://securetoken.google.com/geneabrasil', aud: 'geneabrasil', sub: 'u1', iat: n - 5, exp: n + 3600, auth_time: n - 60, email: 'Dono@exemplo.com', email_verified: true, firebase: { sign_in_second_factor: 'totp' }, ...x })}`; return `${t}.${createSign('RSA-SHA256').update(t).sign(chave).toString('base64url')}`; };
+const env = (x: Partial<Env> = {}) => ({ AI: { run: vi.fn(async () => ({ response: 'ok' })) }, DB: bancoReal(), LIMITE_BUSCA: livre, LIMITE_IA: livre, LIMITE_FONTE: livre, LIMITE_ADMIN: livre, LIMITE_IA_DIA: '400', ADMIN_TOKEN: 'senha-de-teste', ADMIN_EMAIL: 'dono@exemplo.com', ...x }) as Env & { DB: ReturnType<typeof bancoReal> };
 const ctx = { waitUntil: (p: Promise<unknown>) => { p.catch(() => {}); } };
 const req = (rota: string, e: Env, corpo?: unknown, headers: Record<string, string> = {}, cru?: string) => worker.fetch(new Request(`${SITE}/api/${rota}`, { headers: { 'CF-Connecting-IP': '203.0.113.7', ...(corpo !== undefined || cru ? { 'Content-Type': 'application/json' } : {}), ...headers }, ...(corpo !== undefined || cru ? { method: 'POST', body: cru ?? JSON.stringify(corpo) } : {}) }), e, ctx);
-const entrar = async (e: Env, c = codigo()) => { const r = await req('entrar', e, { senha: 'senha-de-teste', codigo: c }); return { r, cookie: (r.headers.get('Set-Cookie') ?? '').split(';')[0] }; };
-beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+const entrar = async (e: Env, c = login()) => { const r = await req('entrar', e, { senha: ' senha-de-teste ', login: c }); return { r, cookie: (r.headers.get('Set-Cookie') ?? '').split(';')[0] }; };
+beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); vi.spyOn(google, 'chaves').mockResolvedValue([{ ...par.publicKey.export({ format: 'jwk' }), kid: 'k1' }]); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe('painel: segundo fator, sessão e auditoria', () => {
-  it('código segue o RFC 6238', async () => { expect(await conferirCodigo(B32, '287082', 59000)).toBe(1); expect(await conferirCodigo(B32, '081804', 1111111109000)).not.toBeNull(); expect(await conferirCodigo(B32, '000000', 59000)).toBeNull(); expect(await conferirCodigo(B32, '', 59000)).toBeNull(); });
-  it('só entra com senha e código certos; a resposta não diz qual errou', async () => {
-    const e = env(), erros = new Set<string>();
-    for (const b of [{ senha: 'errada', codigo: codigo() }, { senha: 'senha-de-teste', codigo: '000000' }, { senha: 'senha-de-teste' }, {}]) { const r = await req('entrar', e, b); expect(r.status).toBe(401); erros.add(await r.text()); }
-    expect(erros.size).toBe(1); const { r, cookie } = await entrar(e); expect(r.status).toBe(200);
-    for (const x of ['__Host-', 'HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/']) expect(r.headers.get('Set-Cookie')).toContain(x);
+  it('login falsificado, de outro projeto, vencido ou de outra pessoa não vale, nem com a senha certa', async () => {
+    const e = env(), n = Math.floor(Date.now() / 1000), semAssinatura = login({}, undefined, { alg: 'none' }).replace(/[^.]+$/, '');
+    for (const t of [undefined, '', 'a.b.c', 'dono@exemplo.com', semAssinatura, login({}, outro.privateKey), login({}, undefined, { kid: 'k2' }), login({ aud: 'outro' }), login({ iss: 'https://malicioso.test' }), login({ exp: n - 1 }), login({ auth_time: n - 31 * 86400 }), login({ email: 'invasor@exemplo.com' }), login({ email_verified: false }), login({ firebase: {} })]) { const r = await req('entrar', e, { senha: 'senha-de-teste', login: t }); expect(r.status).toBe(401); expect(r.headers.get('Set-Cookie')).toBeNull(); }
+    const [h, , f] = login().split('.'), trocado = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(login({ email: 'x@x.com' }).split('.')[1], 'base64url').toString()), email: 'dono@exemplo.com' })).toString('base64url'); expect(await contaDoLogin(`${h}.${trocado}.${f}`)).toBeNull();
+  });
+  it('dono com senha errada é avisado de que o erro é a senha; com a certa, entra', async () => {
+    const e = env(), x = await req('entrar', e, { senha: 'errada', login: login() }); expect(x.status).toBe(401); expect(await x.text()).toMatch(/senha do painel não confere/); const { r, cookie } = await entrar(e); expect(r.status).toBe(200);
+    for (const y of ['__Host-', 'HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/']) expect(r.headers.get('Set-Cookie')).toContain(y);
     expect((await req('admin', e, { acao: 'vigiar' }, { Cookie: cookie })).status).toBe(200);
   });
-  it('sem segundo fator cadastrado ninguém entra, nem com a senha', async () => expect((await entrar(env({ ADMIN_TOTP: undefined }))).r.status).toBe(401));
+  it('sem administrador definido ninguém entra', async () => expect((await entrar(env({ ADMIN_EMAIL: undefined }))).r.status).toBe(401));
   it('sessão forjada, vencida, encerrada ou no cabeçalho antigo não vale', async () => {
     const e = env(), a = { acao: 'vigiar' };
     for (const h of [{}, { Cookie: '__Host-painel=' + 'a'.repeat(64) }, { Cookie: "__Host-painel=' OR 1=1 --" }, { 'X-Admin': 'senha-de-teste' }] as Record<string, string>[]) expect((await req('admin', e, a, h)).status).toBe(401);
@@ -34,12 +38,8 @@ describe('painel: segundo fator, sessão e auditoria', () => {
     await req('admin', e, { acao: 'sair_de_todas' }, { Cookie: cookie }); expect((await req('admin', e, a, { Cookie: cookie })).status).toBe(401);
     vi.useFakeTimers({ now: Date.now() + 60000, toFake: ['Date'] }); const n = await entrar(e); expect(n.r.status).toBe(200); vi.setSystemTime(Date.now() + 3601e3); expect((await req('admin', e, a, { Cookie: n.cookie })).status).toBe(401);
   });
-  it('o mesmo código enviado 30 vezes ao mesmo tempo abre uma sessão só', async () => {
-    const e = env(), c = codigo(), r = await Promise.all(Array.from({ length: 30 }, (_, i) => req('entrar', e, { senha: 'senha-de-teste', codigo: c }, { 'CF-Connecting-IP': `198.51.100.${i}` })));
-    expect(r.filter(x => x.status === 200)).toHaveLength(1);
-  });
   it('força bruta simultânea: 200 tentativas da mesma rede, só 5 chegam a ser conferidas, e outra rede continua entrando', async () => {
-    const e = env(), r = await Promise.all(Array.from({ length: 200 }, (_, i) => req('entrar', e, { senha: `s${i}`, codigo: '123456' }, { 'CF-Connecting-IP': `2001:db8:1:2::${i.toString(16)}` })));
+    const e = env(), r = await Promise.all(Array.from({ length: 200 }, (_, i) => req('entrar', e, { senha: `s${i}`, login: login() }, { 'CF-Connecting-IP': `2001:db8:1:2::${i.toString(16)}` })));
     expect(r.filter(x => x.status === 401)).toHaveLength(5); expect(r.filter(x => x.status === 429)).toHaveLength(195);
     expect((await entrar(e)).r.status).toBe(200);
   });

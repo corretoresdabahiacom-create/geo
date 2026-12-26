@@ -1,16 +1,13 @@
 import { expect, test } from 'vitest';
 import { lerCodigo } from '../../src/Codigo';
 // @ts-expect-error script em JavaScript, sem tipos
-import { conferir, enderecoTotp, mostrar } from '../../scripts/pagina-acesso.mjs';
+import { mostrar } from '../../scripts/pagina-acesso.mjs';
 
-test('a página do QR Code só abre no endereço sorteado, não fica em cache e fecha', async () => {
-  const totp = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', { url, fim } = await mostrar('senha-de-teste', totp);
-  expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[\w-]{32}$/); expect(enderecoTotp(totp)).toBe(`otpauth://totp/PAINEL%20GeneaBrasil%3Aadministrador?secret=${totp}&issuer=PAINEL%20GeneaBrasil`);
+test('a página da senha só abre no endereço sorteado, não fica em cache e fecha', async () => {
+  const { url, fim } = await mostrar('senha-de-teste');
+  expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[\w-]{32}$/);
   expect((await fetch(new URL('/', url))).status).toBe(404);
-  const r = await fetch(url), t = await r.text(); expect(r.headers.get('cache-control')).toBe('no-store'); expect(t).toContain('<svg'); expect(t).toContain('data-copiar="senha-de-teste"');
-  // Vetor do RFC 6238: em 1111111109 s o código é 081804.
-  expect([conferir(totp, '081804', 1111111109000), conferir(totp, '081804', 1111111109000 + 300000), conferir(totp, '000000', 1111111109000)]).toEqual([0, -10, null]);
-  expect(await (await fetch(`${url}/conferir`, { method: 'POST', body: 'abc' })).text()).toMatch(/Não confere/);
+  const r = await fetch(url), t = await r.text(); expect(r.headers.get('cache-control')).toBe('no-store'); expect(t).toContain('data-copiar="senha-de-teste"');
   await fetch(url, { method: 'POST' }); await fim; await expect(fetch(url)).rejects.toThrow();
 });
 

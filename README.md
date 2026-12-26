@@ -13,13 +13,14 @@ Busca genealógica em várias fontes, leitura de manuscritos por IA e árvore da
 - `src/Quadro.tsx`, `src/dicas.ts`: quadro que cresce a partir da pessoa, dicas, tarefas e aviso de caminho de cidadania.
 - `src/sobrenomes.ts`: de onde veio cada sobrenome, irmãos com sobrenomes diferentes e o nome provável de quem falta.
 - `src/prova.ts`: cadeia documental entre antepassado e descendente.
-- `worker/acesso.ts`: segundo fator, sessão e auditoria do painel.
+- `worker/acesso.ts`: conta administradora, sessão e auditoria do painel.
 - Inventário das fontes em `AUDITORIA.md`. Segurança em `docs/SEGURANCA.md`, dados pessoais em `docs/LGPD.md`, incidentes em `docs/INCIDENTES.md`.
 - Banco: `npx wrangler d1 migrations apply geneabrasil --remote`.
 
 ## Segredos (nunca no código)
 ```
-npm run painel                              # cria a senha, o segundo fator e o cofre das chaves de IA
+npm run painel                              # cria a senha do painel e o cofre das chaves de IA
+npx wrangler secret put ADMIN_EMAIL         # conta do site que pode abrir o painel; precisa de autenticador
 ```
 As chaves das IAs são cadastradas no site, em Configurações, e ficam cifradas no D1. `LIMITE_IA_DIA`, da IA gratuita, fica em `wrangler.jsonc`.
 

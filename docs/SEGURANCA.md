@@ -11,7 +11,7 @@ APROVADO só quando houve teste executado.
 | Senhas | PARCIAL | Hash feito pelo Firebase; 12 caracteres e checagem de vazamento na tela, testadas | Exigir 12 no console: a tela pode ser contornada, e o servidor hoje aceita 6 |
 | Recuperação de conta | PARCIAL | Mensagem única; tokens de uso único são do Firebase | Testar no projeto real |
 | Sessões | APROVADO no emulador | 30 dias no servidor; trocar a senha derruba a antiga; painel com 1 hora e revogação | Lista de aparelhos da conta exige servidor com Admin SDK |
-| MFA do painel | APROVADO | TOTP do RFC 6238, código de uso único, 30 envios simultâneos abrem 1 sessão | Rodar `npm run painel` |
+| Acesso ao painel | APROVADO em teste local | Exige login do Firebase da conta administradora, com e-mail confirmado e autenticador, mais a senha do painel. Assinatura, projeto e prazo conferidos no servidor; 14 logins falsos recusados | O e-mail fica no segredo `ADMIN_EMAIL`, fora do código |
 | MFA das contas | PARCIAL | Tela de QR Code e código antes do aplicativo, testada com servidor simulado que confere os códigos | TOTP ligado no projeto em 26/12/2026, sem faturamento. Falta o primeiro cadastro real |
 | APIs | APROVADO | `tests/unit/ataques.test.ts` e 440 pedidos hostis simultâneos no servidor local | |
 | Cabeçalhos HTTP | APROVADO | `public/_headers`, sem violação de CSP no navegador | |
@@ -32,7 +32,7 @@ APROVADO só quando houve teste executado.
 | Alta | Membro removido voltava com o convite antigo | Convite é gasto na mesma operação |
 | Alta | Registros do servidor guardavam a URL da busca, com nomes | `invocation_logs: false` |
 | Alta | Excluir a conta deixava e-mail e organização | Exclusão completa, com senha |
-| Alta | Painel só com senha, guardada no navegador | Senha mais TOTP, cookie HttpOnly, bloqueio progressivo |
+| Alta | Painel só com senha, guardada no navegador | Conta com autenticador mais senha, cookie HttpOnly, bloqueio progressivo |
 | Média | Mensagem de erro podia gravar trecho de documento no D1 | Mensagem fixa |
 | Média | Teto da IA furado por pedidos simultâneos | Reserva atômica no banco |
 | Média | IPv6 contornava limites | Limite por bloco /64 |

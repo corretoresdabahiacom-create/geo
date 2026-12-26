@@ -1,6 +1,6 @@
 import type { Censo, Consulta, Ficha, Natureza, Pais, Registro } from '../../src/tipos';
 
-export type Segredos = Partial<Record<'EUROPEANA_KEY' | 'DPLA_KEY' | 'NARA_KEY' | 'FAMILYSEARCH_KEY' | 'ADMIN_TOKEN' | 'ADMIN_TOTP' | 'COFRE', string>>;
+export type Segredos = Partial<Record<'EUROPEANA_KEY' | 'DPLA_KEY' | 'NARA_KEY' | 'FAMILYSEARCH_KEY' | 'ADMIN_TOKEN' | 'ADMIN_EMAIL' | 'COFRE', string>>;
 /** `sobrenomes` inclui o digitado e, se a pessoa pediu, outras grafias. */
 export type Pedido = Consulta & { sobrenomes: string[]; ip: string };
 export type Saida = { registros?: Registro[]; censo?: Censo[] };

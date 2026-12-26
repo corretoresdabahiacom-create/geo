@@ -1,15 +1,17 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { api } from './api';
-import { Codigo } from './Codigo';
 
+/** O servidor confere a conta aberta no site; a senha do painel é a segunda porta. */
 export function EntrarPainel({ entrou }: { entrou: () => unknown }) {
-  const [senha, setSenha] = useState(''), [codigo, setCodigo] = useState(''), [erro, setErro] = useState(''), [ver, setVer] = useState(false);
-  async function entrar(e: FormEvent) { e.preventDefault(); setErro(''); try { await api('entrar', { senha: senha.trim(), codigo }); setSenha(''); await entrou(); } catch (x) { setErro((x as Error).message); } setCodigo(''); }
+  const [email, setEmail] = useState(''), [senha, setSenha] = useState(''), [erro, setErro] = useState(''), [ver, setVer] = useState(false);
+  const conta = async () => import.meta.env.VITE_FIREBASE_API_KEY ? (await import('./firebase')).auth.currentUser : null;
+  useEffect(() => { conta().then(u => setEmail(u?.email ?? '')).catch(() => {}); }, []);
+  async function entrar(e: FormEvent) { e.preventDefault(); setErro(''); try { await api('entrar', { senha: senha.trim(), login: await (await conta())?.getIdToken(true) }); setSenha(''); await entrou(); } catch (x) { setErro((x as { code?: string }).code ? 'Sem conexão com a sua conta. Verifique a internet e tente de novo.' : (x as Error).message); } }
   return (<form className="card" onSubmit={entrar}><h3>Painel de administração</h3>
-    <p className="nota">São dois acessos diferentes. Aqui valem a senha criada por npm.cmd run painel e o código da conta <b>PAINEL GeneaBrasil</b> do autenticador, não a senha nem o código do seu e-mail. Cada vez que o comando roda, a senha e o código anteriores deixam de valer.</p>
+    <p className="nota">Só para quem administra o site. O painel usa a conta em que você já entrou e pede a senha do painel, que é diferente da senha do e-mail.</p>
+    <label>E-mail da sua conta<input type="email" autoComplete="username" value={email} readOnly /></label>
     <label>Senha do painel<input type={ver ? 'text' : 'password'} autoComplete="off" value={senha} onChange={e => setSenha(e.target.value)} required /></label>
     <label className="marcar"><input type="checkbox" checked={ver} onChange={e => setVer(e.target.checked)} /><span>Mostrar a senha</span></label>
-    <Codigo valor={codigo} mudar={setCodigo} />
-    {erro && <p role="alert" className="err">{erro}</p>}<button>Entrar</button>
-    <details><summary>Primeira vez? Onde está o QR Code</summary><p>Por segurança, ele não aparece no site: quem o visse poderia entrar. No computador, abra o PowerShell na pasta do projeto e rode <b>npm.cmd run painel</b>. Uma página abre com a senha e o QR Code para o aplicativo autenticador.</p></details></form>);
+    {erro && <p role="alert" className="err">{erro}</p>}<button>Entrar no painel</button>
+    <details><summary>Não tem a senha do painel?</summary><p>No computador, abra o PowerShell na pasta do projeto e rode <b>npm.cmd run painel</b>. Uma página mostra a senha nova. A anterior deixa de valer.</p></details></form>);
 }
