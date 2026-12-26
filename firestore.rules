@@ -38,7 +38,8 @@ service cloud.firestore {
         || (verified() && request.auth.token.email == resource.data.email));
     }
     match /memberships/{id} {
-      allow read: if signedIn() && isMember(resource.data.orgId);
+      // O próprio uid vem primeiro: sem ele, listar "minhas organizações" é negado.
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isMember(resource.data.orgId));
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid', 'orgId', 'role', 'email', 'createdAt'])
         && request.resource.data.uid == request.auth.uid

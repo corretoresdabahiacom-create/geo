@@ -1,24 +1,28 @@
-# GeneaBrasil AI — Fase 1 (Fundação)
+# GeneaBrasil AI
 
-## Rodar
-1. `cp .env.example .env` e preencher com os dados do app web do Firebase (projeto no plano **Spark**, sem cartão).
-2. No console do Firebase: Authentication → ativar **E-mail/senha**; Firestore → criar banco; publicar `firestore.rules` (`firebase deploy --only firestore:rules`).
-3. `npm install && npm run dev`
+Busca genealógica em várias fontes, leitura de manuscritos por IA e árvore da família.
 
-## Deploy automático (Cloudflare, sem cartão)
-Cloudflare → Workers & Pages → Create → conectar este repositório GitHub.
-Build: `npm run build` · Deploy: `npx wrangler deploy`. Variáveis `VITE_FIREBASE_*` nas configurações de build. Cada push na branch principal publica.
-No Firebase Auth, adicionar o domínio `*.workers.dev` em "Domínios autorizados".
+## Como funciona
+- `worker/`: API no Cloudflare Worker. `GET /api/buscar` consulta IBGE (Censo 2022), Wikidata, Internet Archive e Wikipédia ao mesmo tempo. `POST /api/transcrever` e `POST /api/orientar` usam Workers AI.
+- `src/`: página em React. A árvore fica no IndexedDB do navegador e entra e sai em GEDCOM.
+- Login, organizações e equipe usam Firebase e só carregam se `VITE_FIREBASE_API_KEY` existir no build.
 
-## Estado
-Implementado e compilando: login, cadastro, recuperação de senha, exclusão de conta, organização pessoal + vínculo (membership), regras Firestore com isolamento, PWA, cache IndexedDB, contador local de cotas.
-**Implementado (Fase 1, parte 2):** convites por e-mail (validade 7 dias, exigem e-mail verificado), papéis owner/admin/editor/viewer, alterar papel (dono), remover/sair, revogar convite.
-**Pendente (não declarado pronto):** testes das regras (exigem emulador Firebase), testes E2E, perfil/preferências, verificação da instalação PWA.
+Nenhuma fonte da busca exige chave. O endpoint `api/v3/nomes/2022` do IBGE é o que o site oficial Nomes no Brasil usa, mas não achamos documentação pública dele: pode mudar sem aviso.
 
-## Testes das regras do Firestore
-Requisitos: Node 18+ e **Java 11+** (o emulador do Firestore roda em Java).
+## Publicar no Cloudflare
+1. Workers & Pages → `geoneologia` → Settings → Build: conecte este repositório.
+2. Build command `npm run build`; deploy command `npx wrangler deploy`.
+3. Cada push na branch principal publica. O Workers AI e os limites de uso já estão em `wrangler.jsonc`.
+
+## Login (Firebase, projeto `geneabrasil`)
+A configuração web está em `.env.production`, que o build lê sozinho; não é preciso cadastrar variáveis no Cloudflare. Ela é pública: a proteção está em `firestore.rules`.
+1. Authentication → Método de login: ative E-mail/senha. Em Configurações → Domínios autorizados, inclua o domínio do site.
+2. Publique as regras com `npx firebase deploy --only firestore:rules`.
+
+## Desenvolvimento
 ```
 npm install
-npm run test:rules
+npm run build && npx wrangler dev   # página e API; a IA pede login no Cloudflare
+npm test                            # motor de busca, GEDCOM e grafias
+npm run test:rules                  # regras do Firestore; exige Java 11+
 ```
-O script sobe o emulador, roda `tests/firestore.rules.test.ts` (organização, convites, aceite, papéis, remoção, isolamento) e encerra. Estes testes foram escritos e checados quanto a tipos, **mas ainda não foram executados**; rode e corrija o que falhar antes de publicar as regras.

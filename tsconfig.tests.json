@@ -1,1 +1,1 @@
-{"extends":"./tsconfig.json","include":["src","tests"],"compilerOptions":{"types":["vite/client","node"]}}
+{"extends":"./tsconfig.json","include":["src","worker","tests"],"compilerOptions":{"types":["vite/client","node"]}}

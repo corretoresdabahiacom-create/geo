@@ -26,15 +26,15 @@ export function Team({ org, user }: { org: Org; user: User }) {
   return (<div className="card"><b>Equipe — {org.name}</b>
     {err && <p className="err">{err}</p>}
     {members.map(m => (<p key={m.id}>{m.email} <span className="muted">({m.role})</span>
-      {org.role === 'owner' && m.role !== 'owner' && <select value={m.role} onChange={e => run(() => setRole(m, e.target.value as Role))()}>
+      {org.role === 'owner' && m.role !== 'owner' && <select aria-label={`Papel de ${m.email}`} value={m.role} onChange={e => run(() => setRole(m, e.target.value as Role))()}>
         <option value="admin">admin</option><option value="editor">editor</option><option value="viewer">viewer</option></select>}
       {m.role !== 'owner' && (org.role === 'owner' || (org.role === 'admin' && m.role !== 'admin') || m.uid === user.uid) &&
         <button className="link" onClick={run(() => removeMember(m))}>{m.uid === user.uid ? 'Sair' : 'Remover'}</button>}</p>))}
     {canManage && <>
       <p className="muted">Convites pendentes (validade 7 dias)</p>
       {invites.map(i => <p key={i.id}>{i.email} ({i.role}) <button className="link" onClick={run(() => revokeInvite(i.id))}>Revogar</button></p>)}
-      <input type="email" placeholder="E-mail do convidado" value={email} onChange={e => setEmail(e.target.value)} />
-      <select value={role} onChange={e => setR(e.target.value as Role)}>
+      <input type="email" aria-label="E-mail do convidado" placeholder="E-mail do convidado" value={email} onChange={e => setEmail(e.target.value)} />
+      <select aria-label="Papel do convidado" value={role} onChange={e => setR(e.target.value as Role)}>
         <option value="viewer">viewer (só leitura)</option><option value="editor">editor</option>
         {org.role === 'owner' && <option value="admin">admin</option>}</select>
       <button onClick={run(async () => { await inviteMember(org.id, user.uid, email, role); setEmail(''); })}>Convidar</button></>}

@@ -81,6 +81,10 @@ describe('leitura de organização e membros', () => {
     await assertFails(getDoc(doc(as('stranger'), 'organizations', 'o1')));
     await assertFails(getDocs(query(collection(as('stranger'), 'memberships'), where('orgId', '==', 'o1'))));
   });
+  it('usuário lista os próprios vínculos em todas as organizações; não os de outro', async () => {
+    await assertSucceeds(getDocs(query(collection(as('vw'), 'memberships'), where('uid', '==', 'vw'))));
+    await assertFails(getDocs(query(collection(as('vw'), 'memberships'), where('uid', '==', 'own'))));
+  });
   it('só o dono edita a organização', async () => {
     await assertSucceeds(updateDoc(doc(as('own'), 'organizations', 'o1'), { name: 'Novo' }));
     await assertFails(updateDoc(doc(as('adm'), 'organizations', 'o1'), { name: 'Novo' }));

@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "deploy": "npm run build && wrangler deploy",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-geneabrasil \"vitest run tests\""
+    "test": "vitest run tests/unit",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-geneabrasil \"vitest run tests/firestore.rules.test.ts\""
   },
   "dependencies": {
     "firebase": "^11.0.0",
@@ -26,6 +27,6 @@
     "vite": "^5.4.0",
     "vite-plugin-pwa": "^0.20.0",
     "vitest": "^2.1.0",
-    "wrangler": "^3.90.0"
+    "wrangler": "^4.177.0"
   }
 }
